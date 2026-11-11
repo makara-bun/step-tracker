@@ -52,7 +52,7 @@ Safari, so steps logged in a Safari tab don't carry over.
 CSS is built by Tailwind from `assets/web.css` into `docs/app.css`.
 
     npm install
-    npm run web:css        # or npm run web:css:watch
+    npm run css        # or npm run css:watch
 
 Run this whenever you use a Tailwind class that isn't already in `docs/app.css`.
 
@@ -86,17 +86,3 @@ in any subfolder. Keep paths in `docs/` relative for the same reason.
 The switch at the top of every screen is saved per device, and the first visit follows the device's
 setting. Colours that change at night are the CSS variables in `assets/web.css`, so art should use
 classes like `fill-on-air` rather than fixed colours for anything drawn directly on the sky.
-
-## The older Go version
-
-The server version is still here: `main.go`, `server.go`, `store.go`, `views.go`, `server_test.go`,
-`go.mod`, `go.sum`, `templates/`, `static/` and `assets/app.css`. Nothing in `docs/` uses any of it.
-It runs with `go run .` on http://127.0.0.1:8080 and stores data in `steps.db`.
-
-To move steps from it to the browser version:
-
-    npm run export-old-data
-
-That reads `steps.db` without changing it and writes `my-steps-backup.json`. Open **Back up your
-steps** in the app and choose **Restore a backup**. The file holds your personal data, so it's
-ignored by git and kept out of `docs/`.

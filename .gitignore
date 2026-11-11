@@ -1,8 +1,10 @@
 node_modules/
+pip-steps-backup-*.json
+.DS_Store
+
+# Left over from the old Go version. Safe to delete these files, then these lines.
+/step-tracker
 *.db
 *.db-shm
 *.db-wal
-/step-tracker
 my-steps-backup.json
-pip-steps-backup-*.json
-.DS_Store

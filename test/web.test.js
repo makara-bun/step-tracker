@@ -391,7 +391,6 @@ test("nothing personal or absolute slips into the published files", () => {
   for (const file of ["index.html", "manifest.webmanifest", "sw.js"]) {
     const text = readFileSync(join(root, file), "utf8");
     assert.doesNotMatch(text, /(href|src)="\/[^/]/, `${file} has a path that breaks in a subfolder`);
-    assert.doesNotMatch(text, /"\/static\//, `${file} still points at the old app`);
   }
   assert.deepEqual(readdirSync(root).filter((f) => f.endsWith(".db") || f.includes("backup")), []);
 });
