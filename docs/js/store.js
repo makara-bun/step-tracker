@@ -1,5 +1,6 @@
 // Everything is saved in the browser as one JSON value. The names start with pip-steps
 // because a static host can share browser storage between every site on the same domain.
+import { isSeed, newSeed } from "./medals.js";
 import { DEFAULT_GOAL, MAX_STEPS, parseDay } from "./views.js";
 
 export const STORE_KEY = "pip-steps:data";
@@ -28,14 +29,23 @@ function clean(value) {
   if (!isCount(goal, MIN_GOAL, MAX_STEPS)) throw new Error("bad goal");
   const walker = value.walker ?? 0;
   if (!Number.isInteger(walker)) throw new Error("bad walker");
-  return { steps, goal, walker };
+  // medals holds the seed of each medal's design, keyed by achievement id.
+  const rawMedals = value.medals ?? {};
+  if (typeof rawMedals !== "object" || rawMedals === null || Array.isArray(rawMedals)) throw new Error("medals is not a map");
+  const medals = {};
+  for (const [id, seed] of Object.entries(rawMedals)) {
+    if (!/^[a-z0-9-]{1,40}$/.test(id) || !isSeed(seed)) throw new Error(`bad medal ${id}`);
+    medals[id] = seed;
+  }
+  return { steps, goal, walker, medals };
 }
 
-const empty = () => ({ steps: {}, goal: DEFAULT_GOAL, walker: 0 });
+const empty = () => ({ steps: {}, goal: DEFAULT_GOAL, walker: 0, medals: {} });
 
 // createStore works with anything shaped like localStorage. Writes throw if the browser
 // refuses them, for example when storage is full, so the caller can say it didn't save.
-export function createStore(storage) {
+// random picks medal designs, and tests can pass their own.
+export function createStore(storage, random = Math.random) {
   let damaged = false;
 
   function load() {
@@ -116,6 +126,23 @@ export function createStore(storage) {
       return { days: values.length, steps: values.reduce((sum, n) => sum + n, 0) };
     },
 
+    allSteps: () => load().steps,
+
+    // medalSeeds holds the design of every medal ever earned, keyed by achievement id.
+    medalSeeds: () => load().medals,
+
+    // awardMedals gives each of ids that doesn't have a medal yet a new random design,
+    // unlike any other, and returns the ids that got one. A medal keeps its design for
+    // good, so earning it again after its steps were changed isn't new.
+    awardMedals(ids) {
+      const data = load();
+      const fresh = ids.filter((id) => data.medals[id] === undefined);
+      if (fresh.length === 0) return [];
+      for (const id of fresh) data.medals[id] = newSeed(Object.values(data.medals), random);
+      save(data);
+      return fresh;
+    },
+
     goal: () => load().goal,
     setGoal: (goal) => update((data) => { data.goal = goal; }),
 
@@ -136,7 +163,7 @@ export function createStore(storage) {
 
     // restore replaces everything saved with a backup that parseBackup has already checked.
     restore(backup) {
-      save({ steps: backup.steps, goal: backup.goal, walker: backup.walker });
+      save({ steps: backup.steps, goal: backup.goal, walker: backup.walker, medals: backup.medals });
     },
 
     lastBackup: () => storage.getItem(LAST_BACKUP_KEY),

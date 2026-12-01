@@ -8,3 +8,6 @@ pip-steps-backup-*.json
 *.db-shm
 *.db-wal
 my-steps-backup.json
+
+# Flask learning course (personal, not part of Pip Steps)
+flask-course/

@@ -4,7 +4,7 @@ export const MAX_STEPS = 200_000;
 export const DEFAULT_GOAL = 8_000;
 
 // An average adult stride. It turns steps into the "about N km" estimates.
-const METERS_PER_STEP = 0.75;
+export const METERS_PER_STEP = 0.75;
 
 // Walkers the user can pick. ID is what gets saved, so keep it stable. To add one,
 // list it here and draw it in art.js.
@@ -50,6 +50,7 @@ const monthName = (d) => MONTHS[d.getUTCMonth()];
 const shortMonth = (d) => monthName(d).slice(0, 3);
 const dayName = (d) => `${shortDay(d)} ${d.getUTCDate()} ${shortMonth(d)}`; // Mon 2 Jan
 const monthTitle = (d) => `${monthName(d)} ${yearKey(d)}`; // January 2024
+export const fullDay = (d) => `${d.getUTCDate()} ${shortMonth(d)} ${yearKey(d)}`; // 2 Jan 2024
 
 // parseDay is null for anything that isn't a real date, like 2024-02-30.
 export function parseDay(text) {
@@ -78,6 +79,7 @@ export function tabsFor(active, date) {
     { label: "Day", href: "#/", icon: "day", active: active === "day" },
     { label: "Month", href: monthPath(date), icon: "month", active: active === "month" },
     { label: "Year", href: yearPath(date), icon: "year", active: active === "year" },
+    { label: "Medals", href: "#/medals", icon: "medals", active: active === "medals" },
   ];
 }
 
@@ -108,6 +110,7 @@ export function buildDay(date, today, steps, goal, walker, opts = {}) {
     confetti: [],
     walker,
     walkers,
+    newMedals: opts.newMedals ?? [],
   };
   if (v.isToday) {
     v.title = "Today";
@@ -116,7 +119,7 @@ export function buildDay(date, today, steps, goal, walker, opts = {}) {
     v.title = `${dayName(date)} ${yearKey(date)}`;
     v.heading = dayName(date);
     if (date.getUTCFullYear() !== today.getUTCFullYear()) {
-      v.heading = `${date.getUTCDate()} ${shortMonth(date)} ${yearKey(date)}`;
+      v.heading = fullDay(date);
     }
     v.nextHref = dayPath(addDays(date, 1));
   }

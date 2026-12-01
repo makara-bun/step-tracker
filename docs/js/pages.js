@@ -1,7 +1,8 @@
 // Decides which screen an address shows, and what each form does. Keeping this apart from
 // the page itself means it can all be tested without a browser.
-import { backupScreen, clearScreen, dayScreen, nav, notFoundScreen, periodScreen } from "./screens.js";
+import { backupScreen, clearScreen, dayScreen, medalsScreen, nav, notFoundScreen, periodScreen } from "./screens.js";
 import { html } from "./html.js";
+import { buildMedals, earnedIds, newMedalsView } from "./medals.js";
 import {
   MAX_STEPS, buildDay, buildMonth, buildYear, commas, dayKey, parseCount, parseDay, parseMonth, parseYear,
   tabsFor, walkerById, walkerByKey,
@@ -13,7 +14,8 @@ const screen = (title, tabs, body) => ({ title, html: html`${body}${nav(tabs)}`.
 
 function dayPage(store, date, today, opts) {
   const walker = walkerById(store.walkerId());
-  const v = buildDay(date, today, store.steps(dayKey(date)), store.goal(), walker, opts);
+  const newMedals = newMedalsView(opts.newMedals ?? [], store.medalSeeds());
+  const v = buildDay(date, today, store.steps(dayKey(date)), store.goal(), walker, { ...opts, newMedals });
   return screen(v.title, tabsFor("day", date), dayScreen(v));
 }
 
@@ -58,6 +60,10 @@ export function page(store, hash, today, opts = {}) {
     const v = buildYear(first, today, store.yearSteps(yearIn(first)), walker);
     return screen(v.title, tabsFor("year", first), periodScreen(v));
   }
+  if (parts.length === 1 && name === "medals") {
+    const v = buildMedals(store.allSteps(), store.goal(), store.medalSeeds(), walker);
+    return screen("Medals", tabsFor("medals", today), medalsScreen(v));
+  }
   if (parts.length === 1 && name === "clear") {
     return screen("Clear all data", tabsFor("", today), clearScreen({ ...store.totals(), walker }));
   }
@@ -74,6 +80,12 @@ export function page(store, hash, today, opts = {}) {
   return notFound(store, today, "We can't find that page");
 }
 
+// awardMedals gives a design to every medal the steps have earned that doesn't have one,
+// and returns the ids of those new medals.
+export function awardMedals(store) {
+  return store.awardMedals(earnedIds(store.allSteps(), store.goal()));
+}
+
 // submit carries out a form. fields holds the form's values and date is the day it was for.
 // It returns what to show next: opts for page(), where to scroll, and any change of address.
 export function submit(store, action, fields, date) {
@@ -85,7 +97,7 @@ export function submit(store, action, fields, date) {
       }
       const before = store.steps(date);
       store.setSteps(date, steps);
-      return { opts: { animate: true, before } };
+      return { opts: { animate: true, before, newMedals: awardMedals(store) } };
     }
     case "add": {
       const steps = parseCount(fields.steps, 1, MAX_STEPS);
@@ -94,7 +106,7 @@ export function submit(store, action, fields, date) {
       }
       const before = store.steps(date);
       store.addSteps(date, steps);
-      return { opts: { animate: true, before } };
+      return { opts: { animate: true, before, newMedals: awardMedals(store) } };
     }
     case "goal": {
       const goal = parseCount(fields.goal, MIN_GOAL, MAX_STEPS);
@@ -104,7 +116,7 @@ export function submit(store, action, fields, date) {
       }
       store.setGoal(goal);
       // before is set past any goal so that moving the flag never sets off the confetti.
-      return { opts: { animate: true, before: MAX_STEPS } };
+      return { opts: { animate: true, before: MAX_STEPS, newMedals: awardMedals(store) } };
     }
     case "walker": {
       const picked = walkerByKey(fields.walker);

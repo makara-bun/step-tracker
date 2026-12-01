@@ -1,5 +1,5 @@
 // Connects the app to the page: addresses, forms, scrolling, backup files and offline support.
-import { page, submit } from "./pages.js";
+import { awardMedals, page, submit } from "./pages.js";
 import { STORE_KEY, createStore, parseBackup } from "./store.js";
 import { dayKey, utcDate } from "./views.js";
 
@@ -230,11 +230,22 @@ function restoreBackup() {
   }
   const { days } = pendingRestore;
   pendingRestore = null;
+  awardQuietly();
   afterSave();
   history.replaceState(history.state, "", "#/");
   draw();
   scrollTo(0, 0);
   showToast(`Backup restored, with ${days === 1 ? "1 day" : `${days} days`} of steps.`);
+}
+
+// Steps logged before medals existed, or restored from a backup, have earned medals too.
+// They get their designs quietly, without a celebration.
+function awardQuietly() {
+  try {
+    awardMedals(store);
+  } catch (error) {
+    console.error(error); // the medals screen still draws them, just not saved
+  }
 }
 
 function showToast(message) {
@@ -258,6 +269,7 @@ addEventListener("storage", (event) => {
 });
 
 adoptHistoryEntry();
+awardQuietly();
 draw();
 
 if (!persistent) {

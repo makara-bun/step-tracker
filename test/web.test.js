@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { landmark } from "../docs/js/art.js";
+import { landmark, medalEmblemKeys, medalShapeKeys } from "../docs/js/art.js";
+import { EMBLEMS, SHAPES, achievements, medalDesign, newSeed, progress } from "../docs/js/medals.js";
 import { page, submit } from "../docs/js/pages.js";
 import { STORE_KEY, createStore, parseBackup } from "../docs/js/store.js";
 import {
@@ -314,6 +315,16 @@ test("backups survive a round trip, and restore replaces everything", () => {
   assert.equal(other.walkerId(), 3);
 });
 
+test("backups keep medal designs", () => {
+  const store = newStore();
+  act(store, "steps", { steps: "12000" });
+  const seeds = store.medalSeeds();
+  assert.ok(Object.keys(seeds).length > 0);
+  const other = newStore();
+  other.restore(parseBackup(store.exportBackup(new Date())));
+  assert.deepEqual(other.medalSeeds(), seeds);
+});
+
 test("bad backups are refused whole", () => {
   const backup = (fields) => JSON.stringify({ app: "pip-steps", version: 1, steps: {}, ...fields });
   const refused = [
@@ -329,6 +340,10 @@ test("bad backups are refused whole", () => {
     [backup({ steps: [] }), /damaged/],
     [backup({ goal: 5 }), /damaged/],
     [backup({ walker: "pip" }), /damaged/],
+    [backup({ medals: [] }), /damaged/],
+    [backup({ medals: { "day-5k": -1 } }), /damaged/],
+    [backup({ medals: { "day-5k": 2 ** 32 } }), /damaged/],
+    [backup({ medals: { "Bad Id": 5 } }), /damaged/],
   ];
   for (const [text, message] of refused) assert.throws(() => parseBackup(text), message, text);
 });
@@ -393,4 +408,91 @@ test("nothing personal or absolute slips into the published files", () => {
     assert.doesNotMatch(text, /(href|src)="\/[^/]/, `${file} has a path that breaks in a subfolder`);
   }
   assert.deepEqual(readdirSync(root).filter((f) => f.endsWith(".db") || f.includes("backup")), []);
+});
+
+// A seeded stand-in for Math.random, so medal tests can be repeated exactly.
+function seededRandom(seed = 1) {
+  let x = seed;
+  return () => {
+    x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+    return x / 2 ** 32;
+  };
+}
+
+test("achievements follow the logged steps", () => {
+  const steps = { "2024-03-01": 9000, "2024-03-02": 8000, "2024-03-03": 12000, "2024-03-05": 8500, "2024-03-06": 3000 };
+  const p = progress(steps, 8000);
+  assert.equal(p["days-1"].earnedOn, "2024-03-01");
+  assert.equal(p["goal-1"].earnedOn, "2024-03-01");
+  assert.equal(p["goal-3"].earnedOn, "2024-03-03");
+  assert.equal(p["goal-7"].earnedOn, null);
+  assert.equal(p["goal-7"].value, 3, "the gap on the 4th ends the run");
+  assert.equal(p["day-10k"].earnedOn, "2024-03-03");
+  assert.equal(p["day-20k"].value, 12000);
+  assert.equal(p["total-100k"].value, 40500);
+  assert.equal(p["days-10"].value, 5);
+
+  assert.equal(progress({ "2024-03-01": 9000, "2024-03-02": 9000 }, 10000)["goal-1"].earnedOn, null, "streaks use the current goal");
+  assert.equal(progress({ "2024-01-31": 60000 }, 8000)["day-marathon"].earnedOn, "2024-01-31");
+  assert.equal(new Set(achievements.map((a) => a.id)).size, achievements.length, "achievement ids must be unique");
+});
+
+test("earning medals", () => {
+  const store = createStore(fakeStorage(), seededRandom());
+  const first = act(store, "steps", { steps: "10500" });
+  assert.deepEqual(first.opts.newMedals.sort(), ["day-10k", "day-5k", "days-1", "goal-1"]);
+  assert.match(first.html, /You earned 4 medals!/);
+  assert.match(first.html, /href="#\/medals"/);
+  const seeds = { ...store.medalSeeds() };
+
+  const again = act(store, "add", { steps: "100" });
+  assert.deepEqual(again.opts.newMedals, [], "a medal is only new once");
+  assert.doesNotMatch(again.html, /You earned/);
+
+  act(store, "steps", { steps: "100" });
+  const back = act(store, "steps", { steps: "10500" });
+  assert.deepEqual(back.opts.newMedals, [], "earning a medal back isn't new");
+  assert.deepEqual(store.medalSeeds(), seeds, "a medal keeps its design for good");
+
+  const lowered = act(store, "goal", { goal: "100" }, "2024-03-11");
+  assert.deepEqual(lowered.opts.newMedals, []);
+});
+
+test("the medals screen", () => {
+  const store = createStore(fakeStorage(), seededRandom(7));
+  const empty = show(store, "#/medals");
+  assert.match(empty, /of 19 earned/);
+  assert.match(empty, />0</);
+  assert.match(empty, /aria-current="page"[^>]*>[\s\S]*?Medals/);
+
+  act(store, "steps", { steps: "6000" });
+  const page = show(store, "#/medals");
+  assert.match(page, /Earned 10 Mar 2024/);
+  assert.match(page, /Latest: /);
+  assert.match(page, /Best day: 6,000 of 10,000/);
+  assert.match(page, /role="img" aria-label="[A-Z][a-z ]+ medal with /);
+});
+
+test("every medal looks different", () => {
+  const store = createStore(fakeStorage(), seededRandom(3));
+  for (let i = 0; i < 120; i++) store.setSteps(dayKey(addDays(utcDate(2024, 0, 1), i)), 60000);
+  act(store, "add", { steps: "1" }, "2024-05-01");
+  const seeds = Object.values(store.medalSeeds());
+  assert.ok(seeds.length >= 15);
+  const looks = seeds.map((s) => medalDesign(s).signature);
+  assert.equal(new Set(looks).size, looks.length);
+
+  // Even a random source that keeps suggesting a taken look gets moved on.
+  const taken = [medalDesign(5).seed];
+  let calls = 0;
+  const after = seededRandom(9);
+  const stuck = () => (calls++ < 5 ? 5 / 2 ** 32 : after());
+  assert.notEqual(medalDesign(newSeed(taken, stuck)).signature, medalDesign(5).signature);
+});
+
+test("medal designs are the same every time, and every part has a drawing", () => {
+  assert.deepEqual(medalDesign(123456), medalDesign(123456));
+  assert.notDeepEqual(medalDesign(1), medalDesign(2));
+  assert.deepEqual(SHAPES.map((s) => s.key).sort(), [...medalShapeKeys].sort());
+  assert.deepEqual(EMBLEMS.map((e) => e.key).sort(), [...medalEmblemKeys].sort());
 });
