@@ -58,6 +58,7 @@ export function dayScreen(v) {
   </form>
 
   ${v.newMedals.length ? newMedals(v.newMedals) : ""}
+  ${v.nextMedal ? nextMedalCard(v.nextMedal) : ""}
 
   ${v.steps ? html`
   <div class="mt-6 flex items-center gap-4">
@@ -126,7 +127,7 @@ function newMedals(list) {
       ${shown.map((m, i) => html`
       <li class="text-center">
         <span class="medal-pop block rounded-2xl bg-air p-1" style="animation-delay:${300 + i * 150}ms">
-          <svg viewBox="0 0 100 120" class="mx-auto block h-24 w-20" role="img" aria-label="${m.design.name}">${medalArt(m.design)}</svg>
+          <svg viewBox="0 0 100 120" class="mx-auto block h-24 w-20" role="img" aria-label="${m.design.name}">${medalArt(m.design, m.tier)}</svg>
         </span>
         <span class="mt-1 block font-display leading-tight font-bold">${m.name}</span>
       </li>`)}
@@ -134,6 +135,18 @@ function newMedals(list) {
     ${more ? html`<p class="mt-2">And ${more === 1 ? `1 more: ${list[NEW_MEDALS_SHOWN].name}` : `${more} more`}.</p>` : ""}
     <a href="#/medals" class="mt-3 inline-flex min-h-11 items-center rounded-xl bg-sun px-4 font-display font-bold text-ink">See all your medals</a>
   </section>`;
+}
+
+// The medal that's closest today, so there's always something just ahead to walk for.
+function nextMedalCard(n) {
+  return html`
+  <a href="#/medals" class="mt-6 flex items-center gap-3 rounded-2xl border-2 border-dashed border-moss p-2 pr-3">
+    <svg viewBox="0 0 100 120" class="h-16 w-14 shrink-0" aria-hidden="true">${lockedMedal(n.tier)}</svg>
+    <span class="min-w-0 flex-1">
+      <span class="block text-sm">Next medal</span>
+      <span class="block font-display text-lg leading-tight font-bold">${n.text} <span class="text-sun">${n.name}</span></span>
+    </span>
+  </a>`;
 }
 
 function settingsRow(href, art, title, detail) {
@@ -368,7 +381,7 @@ export function medalsScreen(v) {
     <svg viewBox="0 0 400 236" class="-mb-px block w-full overflow-visible" aria-hidden="true">
       ${shortHills}
       ${latest ? html`
-      <g transform="translate(286 92)">${medalArt(latest.design)}</g>
+      <g transform="translate(286 92)">${medalArt(latest.design, latest.tier)}</g>
       <g transform="translate(250 214)">${walkerArt(v.walker.key, "summit")}</g>
       ` : html`
       <g transform="translate(320 212)">${walkerArt(v.walker.key, "asleep")}</g>
@@ -379,24 +392,42 @@ export function medalsScreen(v) {
       <h1 class="font-display text-xl font-bold">Your medals</h1>
       <p class="mt-1 font-display text-[length:clamp(2.25rem,12.3vw,3rem)] leading-none font-extrabold sm:text-7xl">${v.earned}</p>
       <p class="mt-1 text-lg font-bold">of ${v.count} earned</p>
-      ${latest ? html`<p class="max-w-44 leading-snug sm:max-w-64">Latest: ${latest.name}</p>` : ""}
+      <span class="mt-1.5 block h-2.5 w-40 overflow-hidden rounded-full bg-ink/30 sm:w-56" aria-hidden="true"><span class="block h-full rounded-full bg-sun" style="width:${v.pct}%"></span></span>
+      ${latest ? html`<p class="mt-1.5 max-w-44 leading-snug sm:max-w-64">Latest: ${latest.name}</p>` : ""}
     </div>
   </div>
 </section>
 
 <section class="mx-auto max-w-xl px-4 pt-3 pb-28">
-  <p class="text-lg leading-snug">Every medal gets its own random design the moment you earn it, and no two of yours look alike.</p>
+  <p class="text-lg leading-snug">Every medal gets its own random design the moment you earn it, and no two of yours look alike. The harder ones earn sparkles, leaves and a gem.</p>
+  ${v.nextUp.length ? html`
+  <h2 id="medals-next" class="mt-6 font-display text-lg font-bold">Almost there</h2>
+  <ul aria-labelledby="medals-next" class="mt-2 space-y-3">
+    ${v.nextUp.map((m) => html`
+    <li class="flex items-center gap-3 rounded-2xl border-2 border-meadow p-2 pr-3">
+      <svg viewBox="0 0 100 120" class="h-16 w-14 shrink-0" aria-hidden="true">${lockedMedal(m.tier)}</svg>
+      <span class="min-w-0 flex-1">
+        <span class="block font-display text-lg leading-tight font-bold">${m.name}</span>
+        <span class="block text-sm leading-snug">${m.text}</span>
+        <span class="mt-1.5 block h-2 overflow-hidden rounded-full bg-moss" aria-hidden="true"><span class="block h-full rounded-full bg-sun" style="width:${m.pct}%"></span></span>
+        <span class="mt-1 block text-sm leading-snug">${m.progressText}</span>
+      </span>
+    </li>`)}
+  </ul>` : ""}
   ${v.groups.map((g, i) => html`
-  <h2 id="medals-${i}" class="mt-6 font-display text-lg font-bold">${g.title}</h2>
+  <div class="mt-6 flex items-baseline justify-between gap-3">
+    <h2 id="medals-${i}" class="font-display text-lg font-bold">${g.title}</h2>
+    <span class="text-sm font-bold ${g.earned === g.medals.length ? "text-sun" : ""}">${g.earned} of ${g.medals.length}</span>
+  </div>
   <ul aria-labelledby="medals-${i}" class="mt-2 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
     ${g.medals.map((m) => html`
     <li class="flex flex-col">
       ${m.earned ? html`
-      <span class="block rounded-2xl bg-air p-2">
-        <svg viewBox="0 0 100 120" class="mx-auto block h-28 w-24" role="img" aria-label="${m.design.name}">${medalArt(m.design)}</svg>
+      <span class="block rounded-2xl bg-air p-2 ${m.tier >= 4 ? "ring-3 ring-sun" : ""}">
+        <svg viewBox="0 0 100 120" class="mx-auto block h-28 w-24" role="img" aria-label="${m.design.name}">${medalArt(m.design, m.tier)}</svg>
       </span>` : html`
       <span class="block rounded-2xl border-2 border-dashed border-moss p-2">
-        <svg viewBox="0 0 100 120" class="mx-auto block h-28 w-24" aria-hidden="true">${lockedMedal}</svg>
+        <svg viewBox="0 0 100 120" class="mx-auto block h-28 w-24" aria-hidden="true">${lockedMedal(m.tier)}</svg>
       </span>`}
       <span class="mt-1.5 font-display text-lg leading-tight font-bold">${m.name}</span>
       <span class="text-sm leading-snug">${m.text}</span>

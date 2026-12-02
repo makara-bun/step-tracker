@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { landmark, medalEmblemKeys, medalShapeKeys } from "../docs/js/art.js";
-import { EMBLEMS, SHAPES, achievements, medalDesign, newSeed, progress } from "../docs/js/medals.js";
+import { landmark, medalArt, medalEmblemKeys, medalShapeKeys } from "../docs/js/art.js";
+import {
+  EMBLEMS, PATTERNS, RIBBONS, RINGS, SHAPES, STYLE, achievements, medalDesign, newMedal, nextMedal, progress, savedDesign,
+} from "../docs/js/medals.js";
 import { page, submit } from "../docs/js/pages.js";
 import { STORE_KEY, createStore, parseBackup } from "../docs/js/store.js";
 import {
@@ -325,13 +327,22 @@ test("backups keep medal designs", () => {
   assert.deepEqual(other.medalSeeds(), seeds);
 });
 
+test("medals saved before design styles keep working", () => {
+  const backup = JSON.stringify({ app: "pip-steps", version: 1, steps: { "2024-03-10": 12000 }, medals: { "day-5k": 123456 } });
+  const store = newStore();
+  store.restore(parseBackup(backup));
+  assert.equal(store.medalSeeds()["day-5k"], 123456);
+  const html = show(store, "#/medals");
+  assert.match(html, /aria-label="Pearl octagon medal with a compass"/, "a style 1 medal keeps its look");
+});
+
 test("bad backups are refused whole", () => {
   const backup = (fields) => JSON.stringify({ app: "pip-steps", version: 1, steps: {}, ...fields });
   const refused = [
     ["not json", /isn't a Pip Steps backup/],
     [JSON.stringify({ hello: "world" }), /isn't a Pip Steps backup/],
     ["null", /isn't a Pip Steps backup/],
-    [backup({ version: 2 }), /newer version/],
+    [backup({ version: 3 }), /newer version/],
     [backup({ steps: { "2024-02-30": 5 } }), /damaged/],
     [backup({ steps: { "2024-03-10": -5 } }), /damaged/],
     [backup({ steps: { "2024-03-10": 1.5 } }), /damaged/],
@@ -344,6 +355,10 @@ test("bad backups are refused whole", () => {
     [backup({ medals: { "day-5k": -1 } }), /damaged/],
     [backup({ medals: { "day-5k": 2 ** 32 } }), /damaged/],
     [backup({ medals: { "Bad Id": 5 } }), /damaged/],
+    [backup({ medals: { "day-5k": { seed: 5 } } }), /damaged/],
+    [backup({ medals: { "day-5k": { seed: 5, style: 1 } } }), /damaged/],
+    [backup({ medals: { "day-5k": { seed: 5, style: STYLE + 1 } } }), /damaged/],
+    [backup({ medals: { "day-5k": { seed: 5, style: 2, extra: 1 } } }), /damaged/],
   ];
   for (const [text, message] of refused) assert.throws(() => parseBackup(text), message, text);
 });
@@ -431,6 +446,12 @@ test("achievements follow the logged steps", () => {
   assert.equal(p["day-20k"].value, 12000);
   assert.equal(p["total-100k"].value, 40500);
   assert.equal(p["days-10"].value, 5);
+  assert.equal(p["goals-5"].value, 4, "goal days count without needing a run");
+  assert.equal(p["goals-5"].earnedOn, null);
+  assert.equal(p["goal-2"].earnedOn, "2024-03-02");
+  assert.equal(p["days-3"].earnedOn, "2024-03-03");
+  assert.equal(p["total-25k"].earnedOn, "2024-03-03");
+  assert.ok(achievements.every((a) => [1, 2, 3, 4].includes(a.tier)), "every achievement has a tier");
 
   assert.equal(progress({ "2024-03-01": 9000, "2024-03-02": 9000 }, 10000)["goal-1"].earnedOn, null, "streaks use the current goal");
   assert.equal(progress({ "2024-01-31": 60000 }, 8000)["day-marathon"].earnedOn, "2024-01-31");
@@ -440,8 +461,10 @@ test("achievements follow the logged steps", () => {
 test("earning medals", () => {
   const store = createStore(fakeStorage(), seededRandom());
   const first = act(store, "steps", { steps: "10500" });
-  assert.deepEqual(first.opts.newMedals.sort(), ["day-10k", "day-5k", "days-1", "goal-1"]);
-  assert.match(first.html, /You earned 4 medals!/);
+  assert.deepEqual(first.opts.newMedals.sort(), ["day-10k", "day-1k", "day-2500", "day-5k", "day-7500", "days-1", "goal-1", "total-10k"]);
+  assert.match(first.html, /You earned 8 medals!/);
+  assert.match(first.html, /And 5 more\./);
+  assert.ok(Object.values(store.medalSeeds()).every((m) => m.style === STYLE), "new medals use the newest style");
   assert.match(first.html, /href="#\/medals"/);
   const seeds = { ...store.medalSeeds() };
 
@@ -461,7 +484,8 @@ test("earning medals", () => {
 test("the medals screen", () => {
   const store = createStore(fakeStorage(), seededRandom(7));
   const empty = show(store, "#/medals");
-  assert.match(empty, /of 19 earned/);
+  assert.match(empty, new RegExp(`of ${achievements.length} earned`));
+  assert.match(empty, /Almost there/);
   assert.match(empty, />0</);
   assert.match(empty, /aria-current="page"[^>]*>[\s\S]*?Medals/);
 
@@ -469,7 +493,9 @@ test("the medals screen", () => {
   const page = show(store, "#/medals");
   assert.match(page, /Earned 10 Mar 2024/);
   assert.match(page, /Latest: /);
-  assert.match(page, /Best day: 6,000 of 10,000/);
+  assert.match(page, /Best day: 6,000 of 7,500/);
+  assert.match(page, /Almost there[\s\S]*Steady stride[\s\S]*Best day: 6,000 of 7,500/, "the closest medal comes first");
+  assert.match(page, /3 of 9/, "each group counts its medals");
   assert.match(page, /role="img" aria-label="[A-Z][a-z ]+ medal with /);
 });
 
@@ -477,17 +503,19 @@ test("every medal looks different", () => {
   const store = createStore(fakeStorage(), seededRandom(3));
   for (let i = 0; i < 120; i++) store.setSteps(dayKey(addDays(utcDate(2024, 0, 1), i)), 60000);
   act(store, "add", { steps: "1" }, "2024-05-01");
-  const seeds = Object.values(store.medalSeeds());
-  assert.ok(seeds.length >= 15);
-  const looks = seeds.map((s) => medalDesign(s).signature);
+  const saved = Object.values(store.medalSeeds());
+  assert.ok(saved.length >= 30);
+  const looks = saved.map((m) => savedDesign(m).signature);
   assert.equal(new Set(looks).size, looks.length);
 
-  // Even a random source that keeps suggesting a taken look gets moved on.
-  const taken = [medalDesign(5).seed];
+  // Even a random source that keeps suggesting a taken look gets moved on, and new medals
+  // steer clear of old style 1 looks too.
+  const taken = [{ seed: 5, style: STYLE }, 7];
   let calls = 0;
   const after = seededRandom(9);
-  const stuck = () => (calls++ < 5 ? 5 / 2 ** 32 : after());
-  assert.notEqual(medalDesign(newSeed(taken, stuck)).signature, medalDesign(5).signature);
+  const stuck = () => (calls++ < 5 ? (calls % 2 ? 5 : 7) / 2 ** 32 : after());
+  const fresh = savedDesign(newMedal(taken, stuck)).signature;
+  assert.ok(![medalDesign(5).signature, medalDesign(7, 1).signature].includes(fresh));
 });
 
 test("medal designs are the same every time, and every part has a drawing", () => {
@@ -495,4 +523,54 @@ test("medal designs are the same every time, and every part has a drawing", () =
   assert.notDeepEqual(medalDesign(1), medalDesign(2));
   assert.deepEqual(SHAPES.map((s) => s.key).sort(), [...medalShapeKeys].sort());
   assert.deepEqual(EMBLEMS.map((e) => e.key).sort(), [...medalEmblemKeys].sort());
+
+  // Every new part gets drawn without throwing, at every tier.
+  for (let seed = 0; seed < 400; seed++) {
+    for (const tier of [1, 2, 3, 4]) assert.ok(String(medalArt(medalDesign(seed), tier)).includes("<"));
+  }
+  const used = (key) => new Set(Array.from({ length: 2000 }, (_, s) => medalDesign(s)[key]));
+  assert.equal(used("shape").size, SHAPES.length);
+  assert.equal(used("emblem").size, EMBLEMS.length);
+  assert.equal(used("ring").size, RINGS.length);
+  assert.equal(used("pattern").size, PATTERNS.length);
+  assert.equal(new Set(Array.from({ length: 2000 }, (_, s) => medalDesign(s).ribbon.style)).size, RIBBONS.length);
+});
+
+test("style 1 medals look the same as when they were earned", () => {
+  // Written down before style 2 existed. If these change, someone's medals changed.
+  const pinned = [
+    [0, "hexagon/Gold/mountain stripe dotted dots"],
+    [1, "burst/Gold/heart halves dotted dots"],
+    [7, "circle/Gold/compass twin dashed rays"],
+    [123456, "octagon/Pearl/compass twin dashed dots"],
+    [2863311530, "hexagon/Rose gold/heart twin none dots"],
+    [4294967295, "diamond/Bronze/crown halves dotted rings"],
+  ];
+  for (const [seed, look] of pinned) {
+    const d = medalDesign(seed, 1);
+    assert.equal(`${d.signature} ${d.ribbon.style} ${d.ring} ${d.pattern}`, look);
+    assert.equal(savedDesign(seed).signature, d.signature);
+  }
+});
+
+test("the next medal is the one that takes the fewest steps today", () => {
+  const today = "2024-03-20";
+  assert.deepEqual(
+    [nextMedal({}, 8000, today).name, nextMedal({}, 8000, today).text],
+    ["First steps", "Log any steps today to earn"],
+  );
+  assert.equal(nextMedal({ [today]: 800 }, 8000, today).name, "Off the couch");
+  assert.equal(nextMedal({ [today]: 800 }, 8000, today).more, 200);
+  assert.equal(nextMedal({ [today]: 800 }, 8000, today).text, "200 more steps today earns");
+
+  // With yesterday at the goal, reaching it today makes a 2 day run, which is closer than
+  // 7,500 steps. Once today is at the goal that run is earned, so 7,500 is next.
+  const run = { "2024-03-01": 1000, "2024-03-02": 1000, "2024-03-19": 5500 };
+  const short = nextMedal({ ...run, [today]: 4900 }, 5000, today);
+  assert.deepEqual([short.name, short.more], ["Back for more", 100]);
+  assert.equal(nextMedal({ ...run, [today]: 7400 }, 5000, today).name, "Steady stride");
+
+  const store = newStore();
+  assert.match(show(store, "#/"), /Next medal[\s\S]*Log any steps today to earn/);
+  assert.doesNotMatch(show(store, `#/day/${DAY}`), /Next medal/, "only today points to the next medal");
 });

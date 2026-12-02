@@ -111,6 +111,7 @@ export function buildDay(date, today, steps, goal, walker, opts = {}) {
     walker,
     walkers,
     newMedals: opts.newMedals ?? [],
+    nextMedal: opts.nextMedal ?? null,
   };
   if (v.isToday) {
     v.title = "Today";

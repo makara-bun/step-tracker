@@ -210,6 +210,14 @@ html[data-theme="night"] .theme-knob {
   .medal-pop {
     animation: medal-pop 600ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
   }
+  /* The sparkles on harder medals take turns to twinkle. */
+  .medal-twinkle path {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: medal-twinkle 2.4s ease-in-out infinite;
+  }
+  .medal-twinkle g:nth-child(2) path { animation-delay: 0.8s; }
+  .medal-twinkle g:nth-child(3) path { animation-delay: 1.6s; }
 }
 
 /* Without motion the confetti would sit frozen on the flag, so leave it out. */
@@ -226,6 +234,10 @@ html[data-theme="night"] .theme-knob {
 @keyframes pip-hop {
   from { transform: translateY(0); }
   to { transform: translateY(-12px); }
+}
+@keyframes medal-twinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.6); }
 }
 @keyframes medal-pop {
   from { opacity: 0; transform: scale(0.3) rotate(-25deg); }

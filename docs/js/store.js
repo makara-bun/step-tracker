@@ -1,6 +1,6 @@
 // Everything is saved in the browser as one JSON value. The names start with pip-steps
 // because a static host can share browser storage between every site on the same domain.
-import { isSeed, newSeed } from "./medals.js";
+import { isMedal, newMedal } from "./medals.js";
 import { DEFAULT_GOAL, MAX_STEPS, parseDay } from "./views.js";
 
 export const STORE_KEY = "pip-steps:data";
@@ -8,7 +8,8 @@ const DAMAGED_KEY = "pip-steps:damaged";
 const LAST_BACKUP_KEY = "pip-steps:last-backup";
 
 const BACKUP_APP = "pip-steps";
-const BACKUP_VERSION = 1;
+// Version 2 added medals saved as { seed, style }. Older versions still restore.
+const BACKUP_VERSION = 2;
 const MIN_GOAL = 100;
 
 const isCount = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
@@ -29,13 +30,13 @@ function clean(value) {
   if (!isCount(goal, MIN_GOAL, MAX_STEPS)) throw new Error("bad goal");
   const walker = value.walker ?? 0;
   if (!Number.isInteger(walker)) throw new Error("bad walker");
-  // medals holds the seed of each medal's design, keyed by achievement id.
+  // medals holds each medal's design, keyed by achievement id. See isMedal in medals.js.
   const rawMedals = value.medals ?? {};
   if (typeof rawMedals !== "object" || rawMedals === null || Array.isArray(rawMedals)) throw new Error("medals is not a map");
   const medals = {};
-  for (const [id, seed] of Object.entries(rawMedals)) {
-    if (!/^[a-z0-9-]{1,40}$/.test(id) || !isSeed(seed)) throw new Error(`bad medal ${id}`);
-    medals[id] = seed;
+  for (const [id, medal] of Object.entries(rawMedals)) {
+    if (!/^[a-z0-9-]{1,40}$/.test(id) || !isMedal(medal)) throw new Error(`bad medal ${id}`);
+    medals[id] = typeof medal === "number" ? medal : { seed: medal.seed, style: medal.style };
   }
   return { steps, goal, walker, medals };
 }
@@ -128,7 +129,7 @@ export function createStore(storage, random = Math.random) {
 
     allSteps: () => load().steps,
 
-    // medalSeeds holds the design of every medal ever earned, keyed by achievement id.
+    // medalSeeds holds the saved design of every medal ever earned, keyed by achievement id.
     medalSeeds: () => load().medals,
 
     // awardMedals gives each of ids that doesn't have a medal yet a new random design,
@@ -138,7 +139,7 @@ export function createStore(storage, random = Math.random) {
       const data = load();
       const fresh = ids.filter((id) => data.medals[id] === undefined);
       if (fresh.length === 0) return [];
-      for (const id of fresh) data.medals[id] = newSeed(Object.values(data.medals), random);
+      for (const id of fresh) data.medals[id] = newMedal(Object.values(data.medals), random);
       save(data);
       return fresh;
     },

@@ -71,7 +71,9 @@ Everything is in `docs/js/`:
 - `views.js` turns stored steps into what each screen shows.
 - `medals.js` lists the achievements and turns a medal's saved random seed into its design. The
   seed is picked when the medal is first earned, so its look never changes, and no two of your
-  medals share the same shape, metal and emblem. `medalArt` in `art.js` draws it.
+  medals share the same shape, metal and emblem. `medalArt` in `art.js` draws it, with a trim
+  for the achievement's tier (sparkles, leaves, a gem). Designs come in styles: a medal keeps
+  the style it was earned in, so when adding parts, only append to the lists in `medals.js`.
 - `store.js` saves to `localStorage`, and reads and writes backup files.
 - `html.js` is the template tag that escapes values, so typed text can't become markup.
 - `theme.js` sets day or night before the page paints.
