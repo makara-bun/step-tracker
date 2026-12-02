@@ -302,7 +302,19 @@ const MEDAL_SHAPES = {
   burst: () => html`<path d="${spikes(18, 36.5, 31.5)}"/>`,
   shield: () => html`<path d="M50 45 80 54V80C80 98 67 110 50 117 33 110 20 98 20 80V54Z"/>`,
   diamond: () => html`<path d="${polygon([0, 90, 180, 270].map((d) => at(38, d)))}"/>`,
+  pentagon: () => html`<path d="${polygon([0, 72, 144, 216, 288].map((d) => at(38.5, d)))}"/>`,
+  cog: () => html`<path d="${polygon(Array.from({ length: 12 }, (_, i) => i * 30).flatMap((d) => [at(31, d - 11), at(36.5, d - 6.5), at(36.5, d + 6.5), at(31, d + 11)]))}"/>`,
+  flower: () => html`<path d="${petals(10, 25)}"/>`,
+  badge: () => html`<rect x="${CX - 31}" y="${CY - 31}" width="62" height="62" rx="14"/>`,
 };
+
+// petals is a ring of round petals meeting at radius r, each more than half a circle.
+function petals(count, r) {
+  const points = Array.from({ length: count }, (_, i) => at(r, (i * 360) / count));
+  const chord = Math.hypot(points[1][0] - points[0][0], points[1][1] - points[0][1]);
+  const radius = round2(chord * 0.55);
+  return `M${points[0].join(" ")}${points.map((_, i) => `A${radius} ${radius} 0 1 1 ${points[(i + 1) % count].join(" ")}`).join("")}Z`;
+}
 
 // Emblems are drawn around (0, 0), within 12 units each way. c is the emblem's colour and
 // bg the face behind it, for the little cut-out details.
@@ -321,6 +333,13 @@ const EMBLEM_ART = {
   flag: (c) => html`<path d="M-7 12V-11" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/><path d="M-6-11 11-5-6 1Z" fill="${c}" stroke="${c}" stroke-width="1" stroke-linejoin="round"/>`,
   moon: (c) => html`<path d="M2-12A12 12 0 1 0 12 6 9.5 9.5 0 0 1 2-12Z" fill="${c}"/>`,
   compass: (c, bg) => html`<circle r="11" fill="none" stroke="${c}" stroke-width="2.2"/><path d="M0-9 3.2 0 0 9-3.2 0Z" fill="${c}"/><circle r="1.4" fill="${bg}"/>`,
+  flame: (c, bg) => html`<path d="M1-12C3-5 10-2 10 4.5 10 9 6 12 0 12S-10 9-10 4.5C-10-.5-7-3.5-5-6.5-4.5-3-3-1.5-1.5-1-2.5-5-1.5-9 1-12Z" fill="${c}"/><path d="M0 11C-3 11-4.8 9-4.8 6.6-4.8 4-3 2.5-1.5.5-1 2.5 0 3.5 1.5 4 3 5 4.8 6 4.8 7.6 4.8 9.6 3 11 0 11Z" fill="${bg}"/>`,
+  trophy: (c) => html`<g fill="${c}"><path d="M-7.5-11h15v7a7.5 7.5 0 0 1-15 0Z"/><path d="M-2 2.5h4v5h-4ZM-7 7.5H7V11H-7Z"/></g><path d="M-7.5-8.5h-3a4.5 4.5 0 0 0 4.5 6M7.5-8.5h3a4.5 4.5 0 0 1-4.5 6" fill="none" stroke="${c}" stroke-width="2"/>`,
+  tree: (c) => html`<path d="M0-12 7-3.5H3.5L10 5H2v7h-4V5h-8l6.5-8.5H-7Z" fill="${c}" stroke="${c}" stroke-width="1" stroke-linejoin="round"/>`,
+  snowflake: (c) => html`<g stroke="${c}" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="${[0, 60, 120].map((d) => `M${at(11.5, d, 0, 0).join(" ")}L${at(11.5, d + 180, 0, 0).join(" ")}`).join("")}"/><path d="${[0, 60, 120, 180, 240, 300].map((d) => `M${at(9.5, d - 35, 0, 0).join(" ")}L${at(6.5, d, 0, 0).join(" ")}L${at(9.5, d + 35, 0, 0).join(" ")}`).join("")}"/></g>`,
+  wave: (c) => html`<path d="M-12-4c3-4 6-4 8 0s5 4 8 0 5-4 8 0M-12 5c3-4 6-4 8 0s5 4 8 0 5-4 8 0" fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round"/>`,
+  clover: (c) => html`<g fill="${c}"><circle cy="-6" r="5.4"/><circle cx="-5.6" cy="2.2" r="5.4"/><circle cx="5.6" cy="2.2" r="5.4"/></g><path d="M1 4 4.5 12" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`,
+  shoe: (c, bg) => html`<path d="M-12 7.5V-4.5C-12-6-10.5-7-9-6.5L-6-5.5C-4-3-1-3.5.5-6L2.5-8C8-4 12-1 12 4V7.5Z" fill="${c}"/><path d="M-12 4.5H12M-4.5-1.5 1-3.5M-2.5 1.5 3.5-.5" stroke="${bg}" stroke-width="1.5" stroke-linecap="round"/>`,
 };
 
 // Ribbons hang from the top of the box. The band styles share one shape with a V cut in it.
@@ -336,6 +355,8 @@ function ribbon({ style, colors: [a, b] }) {
     stripe: html`<path d="M45 2h10v49.5L50 54l-5-2.5Z" fill="${b}"/>`,
     twin: html`<path d="M35 2h5v47l-5-2.5ZM60 2h5v44.5L60 49Z" fill="${b}"/>`,
     halves: html`<path d="M50 2h20v42L50 54Z" fill="${b}"/>`,
+    edges: html`<path d="M30 2h6v45l-6-3ZM64 2h6v42l-6 3Z" fill="${b}"/>`,
+    chevron: html`<path d="M30 14 50 24 70 14v8L50 32 30 22ZM30 30 50 40 70 30v6L50 46 30 36Z" fill="${b}"/>`,
   }[style];
   return html`<path d="${BAND}" fill="${a}"/>${stripes}<path d="${BAND}" fill="none" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`;
 }
@@ -348,6 +369,12 @@ function ring(style, color) {
   }
   if (style === "double") {
     return html`<circle cx="${CX}" cy="${CY}" r="24.5" fill="none" stroke="${color}" stroke-width="1.5"/><circle cx="${CX}" cy="${CY}" r="18" fill="none" stroke="${color}" stroke-width="1.2"/>`;
+  }
+  if (style === "ticks") {
+    return html`<path d="${Array.from({ length: 24 }, (_, i) => `M${at(22.5, i * 15).join(" ")}L${at(i % 2 ? 24.5 : 26, i * 15).join(" ")}`).join("")}" stroke="${color}" stroke-width="1.6" stroke-linecap="round"/>`;
+  }
+  if (style === "beaded") {
+    return html`<g fill="${color}">${Array.from({ length: 12 }, (_, i) => { const [x, y] = at(24.5, i * 30); return html`<circle cx="${x}" cy="${y}" r="${i % 3 ? 1.3 : 2.3}"/>`; })}</g>`;
   }
   return "";
 }
@@ -371,14 +398,52 @@ function facePattern(style, color, turn) {
     });
     return html`<path d="${rows.join("")}" stroke="${color}" stroke-width="2.6" stroke-linecap="round" transform="rotate(${turn} ${CX} ${CY})"/>`;
   }
+  if (style === "waves") {
+    const rows = [-10, -3.5, 3, 9.5].map((dy) => {
+      const half = Math.floor(Math.sqrt(R * R - dy * dy) / 3) * 3;
+      let d = `M${CX - half} ${CY + dy}`;
+      for (let x = -half, up = true; x < half; x += 3, up = !up) d += `q1.5 ${up ? -2.2 : 2.2} 3 0`;
+      return d;
+    });
+    return html`<path d="${rows.join("")}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" transform="rotate(${turn} ${CX} ${CY})"/>`;
+  }
+  if (style === "petals") {
+    return html`<g fill="${color}">${Array.from({ length: 8 }, (_, i) => { const deg = turn + i * 45; const [x, y] = at(12.5, deg); return html`<ellipse cx="${x}" cy="${y}" rx="2.8" ry="5.5" transform="rotate(${deg} ${x} ${y})"/>`; })}</g>`;
+  }
   return "";
 }
 
-export function medalArt(d) {
+// Trims show how hard a medal was to earn: sparkles from tier 2, leaves around it from
+// tier 3, and at tier 4 golden leaves with a gem where the ribbon meets the medal.
+const SPARKLE = "M0-6C.6-1.6 1.6-.6 6 0 1.6.6.6 1.6 0 6-.6 1.6-1.6.6-6 0-1.6-.6-.6-1.6 0-6Z";
+
+function sparkles() {
+  return html`<g class="medal-twinkle" fill="#FFFFFF" stroke="${INK}" stroke-width="1" stroke-linejoin="round">
+  <g transform="translate(16 54)"><path d="${SPARKLE}"/></g>
+  <g transform="translate(86 62) scale(.75)"><path d="${SPARKLE}"/></g>
+  <g transform="translate(84 108) scale(.6)"><path d="${SPARKLE}"/></g>
+</g>`;
+}
+
+// Leaves along both sides of the medal, on a stem that curves up from below it. Each leaf
+// leans out from the stem, the way a laurel's do.
+function laurel(fill, stroke = INK) {
+  const stem = `M${at(42, 145).join(" ")}A42 42 0 0 0 ${at(42, 55).join(" ")}M${at(42, -145).join(" ")}A42 42 0 0 1 ${at(42, -55).join(" ")}`;
+  const leaves = [60, 75, 90, 105, 120, 135].flatMap((deg) => [1, -1].map((side) => {
+    const [x, y] = at(42, side * deg);
+    return html`<ellipse cx="${x}" cy="${y}" rx="2.6" ry="5.6" transform="rotate(${side * (deg - 55)} ${x} ${y})"/>`;
+  }));
+  return html`<path d="${stem}" fill="none" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round"/><g fill="${fill}" stroke="${stroke}" stroke-width="1.2">${leaves}</g>`;
+}
+
+const gem = html`<path d="M50 39.5 55.5 45 50 50.5 44.5 45Z" fill="#7FD1E8" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="M48.2 43.8 50 42" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>`;
+
+export function medalArt(d, tier = 1) {
   const { metal } = d;
   const face = d.inverted ? metal.dark : metal.light;
   const mark = d.inverted ? metal.light : metal.dark;
   return html`
+${tier >= 3 ? laurel(tier >= 4 ? "#FFC93C" : "#3DB489") : ""}
 ${ribbon(d.ribbon)}
 <circle cx="50" cy="45" r="5" fill="none" stroke="${INK}" stroke-width="5.5"/>
 <circle cx="50" cy="45" r="5" fill="none" stroke="${metal.base}" stroke-width="2.5"/>
@@ -387,16 +452,24 @@ ${ring(d.ring, metal.dark)}
 <circle cx="${CX}" cy="${CY}" r="21" fill="${face}" stroke="${INK}" stroke-width="2"/>
 <g opacity=".3">${facePattern(d.pattern, mark, d.turn)}</g>
 <path d="M${at(16.5, -68).join(" ")}A16.5 16.5 0 0 1 ${at(16.5, -28).join(" ")}" fill="none" stroke="#FFFFFF" stroke-opacity=".6" stroke-width="2.5" stroke-linecap="round"/>
-<g transform="translate(${CX} ${CY}) scale(1.05)">${EMBLEM_ART[d.emblem](mark, face)}</g>`;
+<g transform="translate(${CX} ${CY}) scale(1.05)">${EMBLEM_ART[d.emblem](mark, face)}</g>
+${tier >= 4 ? gem : ""}
+${tier >= 2 ? sparkles() : ""}`;
 }
 
-// A medal not earned yet. Its design is only picked when it's earned, so this is a blank.
-export const lockedMedal = html`
+// A medal not earned yet. Its design is only picked when it's earned, so this is a blank,
+// but it shows the trim it will get so the harder medals look worth chasing.
+export function lockedMedal(tier = 1) {
+  return html`
 <g fill="none" stroke="#FDF8E8" stroke-opacity=".45" stroke-width="2.5" stroke-dasharray="5 4" stroke-linejoin="round">
   <path d="${BAND}"/>
   <circle cx="${CX}" cy="${CY}" r="33"/>
 </g>
+${tier >= 3 ? html`<g opacity=".45">${laurel("none", "#FDF8E8")}</g>` : ""}
+${tier >= 4 ? html`<path d="M50 39.5 55.5 45 50 50.5 44.5 45Z" fill="#FDF8E8" fill-opacity=".55"/>` : ""}
+${tier >= 2 ? html`<g fill="#FDF8E8" fill-opacity=".55"><path d="${SPARKLE}" transform="translate(16 54)"/><path d="${SPARKLE}" transform="translate(86 62) scale(.75)"/></g>` : ""}
 <text x="${CX}" y="${CY + 11}" text-anchor="middle" class="font-display" font-size="32" font-weight="800" fill="#FDF8E8" fill-opacity=".55">?</text>`;
+}
 
 export const medalShapeKeys = Object.keys(MEDAL_SHAPES);
 export const medalEmblemKeys = Object.keys(EMBLEM_ART);

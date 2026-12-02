@@ -2,7 +2,7 @@
 // the page itself means it can all be tested without a browser.
 import { backupScreen, clearScreen, dayScreen, medalsScreen, nav, notFoundScreen, periodScreen } from "./screens.js";
 import { html } from "./html.js";
-import { buildMedals, earnedIds, newMedalsView } from "./medals.js";
+import { buildMedals, earnedIds, newMedalsView, nextMedal } from "./medals.js";
 import {
   MAX_STEPS, buildDay, buildMonth, buildYear, commas, dayKey, parseCount, parseDay, parseMonth, parseYear,
   tabsFor, walkerById, walkerByKey,
@@ -15,7 +15,10 @@ const screen = (title, tabs, body) => ({ title, html: html`${body}${nav(tabs)}`.
 function dayPage(store, date, today, opts) {
   const walker = walkerById(store.walkerId());
   const newMedals = newMedalsView(opts.newMedals ?? [], store.medalSeeds());
-  const v = buildDay(date, today, store.steps(dayKey(date)), store.goal(), walker, { ...opts, newMedals });
+  // Only today's steps can still earn a medal, so only today points to the next one.
+  const isToday = date.getTime() === today.getTime();
+  const next = isToday ? nextMedal(store.allSteps(), store.goal(), dayKey(today)) : null;
+  const v = buildDay(date, today, store.steps(dayKey(date)), store.goal(), walker, { ...opts, newMedals, nextMedal: next });
   return screen(v.title, tabsFor("day", date), dayScreen(v));
 }
 
