@@ -1,5 +1,6 @@
 // Achievements, and the random designs of the medals they give. Nothing here touches the
 // page or storage, so it can all be tested in Node.
+import { DEFAULT_WEEKLY_GOAL, minutesText, trainingRun } from "./kettlebell.js";
 import { METERS_PER_STEP, addDays, commas, fullDay, parseDay, plural } from "./views.js";
 
 const MARATHON_STEPS = Math.ceil(42_195 / METERS_PER_STEP);
@@ -7,6 +8,8 @@ const MARATHON_STEPS = Math.ceil(42_195 / METERS_PER_STEP);
 // Each achievement's id is what its medal's design is saved under, so keep ids stable.
 // kind says what is counted: the best single day, the longest run of days at the goal,
 // how many days reached the goal, all the steps ever logged, or how many days have steps.
+// The kettlebell kinds are the longest run of weeks at the weekly target, how many
+// sessions there have been, and all the minutes trained.
 // tier, from 1 to 4, is how hard it is. Harder medals get fancier trims in art.js. Each
 // group starts small, so there's always a medal within a day or two's reach.
 const GROUPS = [
@@ -74,16 +77,58 @@ const GROUPS = [
       { id: "days-365", kind: "days", target: 365, tier: 4, name: "Year of steps", text: "Log steps on 365 days" },
     ],
   },
+  {
+    title: "Kettlebell weeks",
+    list: [
+      { id: "kb-weeks-1", kind: "weeks", target: 1, tier: 1, name: "Week one", text: "Hit your weekly kettlebell target" },
+      { id: "kb-weeks-2", kind: "weeks", target: 2, tier: 1, name: "Two for two", text: "Hit your weekly target 2 weeks in a row" },
+      { id: "kb-weeks-4", kind: "weeks", target: 4, tier: 2, name: "Month of iron", text: "Hit your weekly target 4 weeks in a row" },
+      { id: "kb-weeks-8", kind: "weeks", target: 8, tier: 2, name: "Swing state", text: "Hit your weekly target 8 weeks in a row" },
+      { id: "kb-weeks-12", kind: "weeks", target: 12, tier: 3, name: "Quarter strong", text: "Hit your weekly target 12 weeks in a row" },
+      { id: "kb-weeks-26", kind: "weeks", target: 26, tier: 3, name: "Half a year", text: "Hit your weekly target 26 weeks in a row" },
+      { id: "kb-weeks-52", kind: "weeks", target: 52, tier: 4, name: "Iron year", text: "Hit your weekly target 52 weeks in a row" },
+    ],
+  },
+  {
+    title: "Kettlebell sessions",
+    list: [
+      { id: "kb-sessions-1", kind: "sessions", target: 1, tier: 1, name: "First swing", text: "Log a kettlebell session" },
+      { id: "kb-sessions-5", kind: "sessions", target: 5, tier: 1, name: "Grip it", text: "Log 5 kettlebell sessions" },
+      { id: "kb-sessions-10", kind: "sessions", target: 10, tier: 1, name: "Ten bells", text: "Log 10 kettlebell sessions" },
+      { id: "kb-sessions-25", kind: "sessions", target: 25, tier: 2, name: "Chalked up", text: "Log 25 kettlebell sessions" },
+      { id: "kb-sessions-50", kind: "sessions", target: 50, tier: 2, name: "Bell ringer", text: "Log 50 kettlebell sessions" },
+      { id: "kb-sessions-100", kind: "sessions", target: 100, tier: 3, name: "Hundred bells", text: "Log 100 kettlebell sessions" },
+      { id: "kb-sessions-250", kind: "sessions", target: 250, tier: 4, name: "Cast iron", text: "Log 250 kettlebell sessions" },
+    ],
+  },
+  {
+    title: "Kettlebell time",
+    list: [
+      { id: "kb-minutes-60", kind: "minutes", target: 60, tier: 1, name: "First hour", text: "Train for 1 hour in all" },
+      { id: "kb-minutes-300", kind: "minutes", target: 300, tier: 1, name: "Five hours", text: "Train for 5 hours in all" },
+      { id: "kb-minutes-600", kind: "minutes", target: 600, tier: 2, name: "Ten hours", text: "Train for 10 hours in all" },
+      { id: "kb-minutes-1500", kind: "minutes", target: 1_500, tier: 2, name: "Day of iron", text: "Train for 25 hours in all" },
+      { id: "kb-minutes-3000", kind: "minutes", target: 3_000, tier: 3, name: "Fifty hours", text: "Train for 50 hours in all" },
+      { id: "kb-minutes-6000", kind: "minutes", target: 6_000, tier: 4, name: "Hundred hours", text: "Train for 100 hours in all" },
+    ],
+  },
 ];
+
+// The kinds that steps earn. The rest come from kettlebell sessions.
+const STEP_KINDS = new Set(["day", "streak", "goals", "total", "days"]);
+
+// Before any training, or when only steps matter.
+const NO_TRAINING = { sessions: {}, goal: DEFAULT_WEEKLY_GOAL };
 
 export const achievements = GROUPS.flatMap((g) => g.list);
 
 export const achievementById = (id) => achievements.find((a) => a.id === id);
 
-// progress works out, for every achievement, how far the logged steps have got and the
-// day it was first reached. It follows the steps as they are now, so a medal comes and
-// goes with the steps that earned it. Its design is kept either way.
-export function progress(steps, goal) {
+// progress works out, for every achievement, how far the logged steps and kettlebell
+// sessions have got and the day it was first reached. It follows them as they are now, so
+// a medal comes and goes with what earned it. Its design is kept either way. training is
+// { sessions, goal }: the minutes trained on each day, and the weekly target.
+export function progress(steps, goal, training = NO_TRAINING) {
   const days = Object.keys(steps).sort();
   const firstDay = {};
   const reach = (id, day) => { firstDay[id] ??= day; };
@@ -111,14 +156,23 @@ export function progress(steps, goal) {
     }
   });
 
-  const values = { day: best, streak: longest, goals, total, days: days.length };
+  const run = trainingRun(training.sessions, training.goal, (day, now) => {
+    for (const a of achievements) {
+      if (now[a.kind] >= a.target) reach(a.id, day);
+    }
+  });
+
+  const values = {
+    day: best, streak: longest, goals, total, days: days.length,
+    weeks: run.longest, sessions: run.sessions, minutes: run.minutes,
+  };
   const out = {};
   for (const a of achievements) out[a.id] = { value: values[a.kind], earnedOn: firstDay[a.id] ?? null };
   return out;
 }
 
-export const earnedIds = (steps, goal) => {
-  const p = progress(steps, goal);
+export const earnedIds = (steps, goal, training = NO_TRAINING) => {
+  const p = progress(steps, goal, training);
   return achievements.filter((a) => p[a.id].earnedOn).map((a) => a.id);
 };
 
@@ -141,7 +195,7 @@ export function nextMedal(steps, goal, today) {
 
   let best = null;
   for (const a of achievements) {
-    if (p[a.id].earnedOn) continue;
+    if (p[a.id].earnedOn || !STEP_KINDS.has(a.kind)) continue;
     const more = needs(a);
     if (more > 0 && more < Infinity && (!best || more < best.more)) best = { more, a };
   }
@@ -300,6 +354,9 @@ function progressText(a, value) {
   if (a.kind === "goals") return `${commas(value)} of ${commas(a.target)} goal days`;
   if (a.kind === "days") return `${commas(value)} of ${commas(a.target)} days`;
   if (a.kind === "day") return `Best day: ${commas(value)} of ${commas(a.target)}`;
+  if (a.kind === "weeks") return `Best run: ${plural(value, "week")} of ${a.target}`;
+  if (a.kind === "sessions") return `${commas(value)} of ${commas(a.target)} sessions`;
+  if (a.kind === "minutes") return `${minutesText(value)} of ${minutesText(a.target)}`;
   return `${commas(value)} of ${commas(a.target)} steps`;
 }
 
@@ -307,8 +364,8 @@ function progressText(a, value) {
 const NEXT_UP = 3;
 
 // buildMedals is the view for the medals screen.
-export function buildMedals(steps, goal, saved, walker) {
-  const p = progress(steps, goal);
+export function buildMedals(steps, goal, saved, walker, training = NO_TRAINING) {
+  const p = progress(steps, goal, training);
   let latest = null;
   const waiting = [];
   const groups = GROUPS.map((g) => {

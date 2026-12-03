@@ -45,10 +45,10 @@ export const addDays = (d, n) => utcDate(d.getUTCFullYear(), d.getUTCMonth(), d.
 const addMonths = (d, n) => utcDate(d.getUTCFullYear(), d.getUTCMonth() + n, d.getUTCDate());
 const firstOfMonth = (d) => utcDate(d.getUTCFullYear(), d.getUTCMonth(), 1);
 
-const shortDay = (d) => DAYS[d.getUTCDay()].slice(0, 3);
+export const shortDay = (d) => DAYS[d.getUTCDay()].slice(0, 3);
 const monthName = (d) => MONTHS[d.getUTCMonth()];
 const shortMonth = (d) => monthName(d).slice(0, 3);
-const dayName = (d) => `${shortDay(d)} ${d.getUTCDate()} ${shortMonth(d)}`; // Mon 2 Jan
+export const dayName = (d) => `${shortDay(d)} ${d.getUTCDate()} ${shortMonth(d)}`; // Mon 2 Jan
 const monthTitle = (d) => `${monthName(d)} ${yearKey(d)}`; // January 2024
 export const fullDay = (d) => `${d.getUTCDate()} ${shortMonth(d)} ${yearKey(d)}`; // 2 Jan 2024
 
@@ -79,6 +79,7 @@ export function tabsFor(active, date) {
     { label: "Day", href: "#/", icon: "day", active: active === "day" },
     { label: "Month", href: monthPath(date), icon: "month", active: active === "month" },
     { label: "Year", href: yearPath(date), icon: "year", active: active === "year" },
+    { label: "Bells", href: "#/bells", icon: "bells", active: active === "bells" },
     { label: "Medals", href: "#/medals", icon: "medals", active: active === "medals" },
   ];
 }

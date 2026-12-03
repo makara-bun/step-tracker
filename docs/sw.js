@@ -1,6 +1,6 @@
 // Keeps the whole app on the device, so it opens and saves steps with no connection.
 // Bump VERSION when the file list below changes.
-const VERSION = "v2";
+const VERSION = "v3";
 const PREFIX = "pip-steps-";
 const CACHE = `${PREFIX}${VERSION}`;
 
@@ -11,6 +11,7 @@ const PRECACHE = [
   "js/app.js",
   "js/art.js",
   "js/html.js",
+  "js/kettlebell.js",
   "js/medals.js",
   "js/pages.js",
   "js/screens.js",

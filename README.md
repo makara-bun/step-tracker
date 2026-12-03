@@ -3,6 +3,11 @@
 A step tracker PWA. Log your steps and your chosen character (Pip, Miso or Nori) walks up the hill
 towards your daily goal. See your steps per day, month and year.
 
+The **Bells** tab tracks kettlebell training. Tick off each day you train, with the minutes if you
+like, and see how the week is going against your weekly target (4 sessions a week to start, and
+you can pick 1 to 7). Hitting the target several weeks in a row earns medals, as do your total
+sessions and time.
+
 It runs entirely in the browser. There's no server or account, and your steps stay on your device.
 
 ## Run it
@@ -69,6 +74,8 @@ Everything is in `docs/js/`:
 - `screens.js` holds the HTML for each screen, and `art.js` holds the drawings. To add a walker,
   list it in `walkers` in `views.js` and draw its three poses in `art.js`.
 - `views.js` turns stored steps into what each screen shows.
+- `kettlebell.js` works out the training weeks, the run of weeks at the target, and the Bells
+  screen's view. Weeks start on Monday.
 - `medals.js` lists the achievements and turns a medal's saved random seed into its design. The
   seed is picked when the medal is first earned, so its look never changes, and no two of your
   medals share the same shape, metal and emblem. `medalArt` in `art.js` draws it, with a trim

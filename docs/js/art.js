@@ -44,26 +44,37 @@ function asleep(key) {
 </g>`;
 }
 
+const RAISED_ARMS = {
+  limbs: html`<path class="stroke-limb" d="M-16-36-27-50M16-36 27-50" stroke-width="3.5"/>`,
+  wings: html`<path d="M-16-36-26-48M16-36 26-48" stroke="#3F5BD9" stroke-width="5"/>`,
+};
+
 function summit(key) {
+  return html`<g class="pip-hop">${facingFront(key, RAISED_ARMS)}</g>`;
+}
+
+// facingFront is a walker looking out of the picture. arms has a drawing for the limbs of
+// Pip and Miso and one for Nori's wings, and they go behind the body.
+function facingFront(key, arms) {
   return html`
-<g class="pip-hop" stroke="#14233B" stroke-linecap="round">
+<g stroke="#14233B" stroke-linecap="round">
   <path class="stroke-limb" d="M-7-16-9-4M7-16 9-4" stroke-width="3.5"/>
   <rect x="-15" y="-6" width="12" height="6" rx="3" fill="#FDF8E8" stroke-width="2"/>
   <rect x="3" y="-6" width="12" height="6" rx="3" fill="#FDF8E8" stroke-width="2"/>
   ${key === "miso" ? html`
   <path d="M15-20c12 0 16-11 11-21" fill="none" stroke="#F4792B" stroke-width="5"/>
-  <path class="stroke-limb" d="M-16-36-27-50M16-36 27-50" stroke-width="3.5"/>
+  ${arms.limbs}
   <path d="M-16-48-17-68-3-59ZM16-48 17-68 3-59Z" fill="#F4792B" stroke="none"/>
   <path d="M-18-26c-4-20 6-34 18-34s22 14 18 34c-2 10-34 10-36 0Z" fill="#F4792B" stroke="none"/>
   <path d="M-14.5-53-15-63-8-58ZM14.5-53 15-63 8-58Z" fill="#FFB48A" stroke="none"/>
   <path d="M-3-59v5M3-59v5" fill="none" stroke="#B9481A" stroke-width="2.5"/>
   ` : key === "nori" ? html`
-  <path d="M-16-36-26-48M16-36 26-48" stroke="#3F5BD9" stroke-width="5"/>
+  ${arms.wings}
   <path d="M-18-26c-4-20 6-34 18-34s22 14 18 34c-2 10-34 10-36 0Z" fill="#3F5BD9" stroke="none"/>
   <ellipse cx="0" cy="-22" rx="13" ry="11" fill="#FDF8E8" stroke="none"/>
   <path d="M-19-30c12 5 26 5 38 0v6c-12 5-26 5-38 0Z" fill="#FF5C8A" stroke="none"/>
   ` : html`
-  <path class="stroke-limb" d="M-16-36-27-50M16-36 27-50" stroke-width="3.5"/>
+  ${arms.limbs}
   <path d="M-18-26c-4-20 6-34 18-34s22 14 18 34c-2 10-34 10-36 0Z" fill="#FF5C8A" stroke="none"/>
   <path d="M0-60c1-6-3-11-9-11 0 6 3 11 9 11Zm0 0c0-5 5-9 10-9 0 5-5 9-10 9Z" fill="#37A36B" stroke="none"/>
   `}
@@ -243,15 +254,59 @@ const TAB_ICONS = {
   <path fill-rule="evenodd" d="M6 3h2v2h8V3h2v2h1a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h1V3Zm-1 7v9h14v-9H5Zm2 2h3v3H7v-3Z"/>`,
   year: html`
   <path d="M2 20 9 7l4 6 2-3 7 10H2Z"/>`,
+  bells: html`
+  <path d="M7.2 12.5C5 9.5 5.2 3.5 9 3.5h6c3.8 0 4 6 1.8 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M5.5 21.5a8 8 0 1 1 13 0Z"/>`,
   medals: html`
   <path d="M5.5 2H10l2.6 6.4H8.1ZM18.5 2H14l-2.6 6.4h4.5Z"/>
   <path fill-rule="evenodd" d="M12 8.3a6.85 6.85 0 1 1 0 13.7 6.85 6.85 0 0 1 0-13.7Zm0 2.9 1.25 2.55 2.8.4-2.03 1.98.48 2.79L12 17.6l-2.5 1.32.48-2.79-2.03-1.98 2.8-.4Z"/>`,
 };
 
-export function tabIcon(icon) {
+export function tabIcon(icon, size = "size-6") {
   return html`
-<svg viewBox="0 0 24 24" class="size-6" fill="currentColor" aria-hidden="true">${TAB_ICONS[icon]}
+<svg viewBox="0 0 24 24" class="${size}" fill="currentColor" aria-hidden="true">${TAB_ICONS[icon]}
 </svg>`;
+}
+
+// A small yellow kettlebell, like a 16 kg competition bell, held at the top of its handle
+// at (0,0) and hanging down about 22. Ink under the steel handle keeps it clear at night.
+const bell = (transform) => html`
+<g transform="${transform}">
+  <path d="M-5.5 8C-8.5 4-7.5 0-3.5 0h7c4 0 5 4 2 8" fill="none" stroke="#14233B" stroke-width="5" stroke-linecap="round"/>
+  <path d="M-5.5 8C-8.5 4-7.5 0-3.5 0h7c4 0 5 4 2 8" fill="none" stroke="#C9D3DE" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M-8 22a11 11 0 1 1 16 0Z" fill="#FFC93C" stroke="#14233B" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M-6.5 10a8 8 0 0 1 4.5-3.5" fill="none" stroke="#FFE08A" stroke-width="2.5" stroke-linecap="round"/>
+</g>`;
+
+const OVERHEAD_ARMS = {
+  limbs: html`<path class="stroke-limb" d="M-16-37-25-56-6-75M16-37 25-56 6-75" fill="none" stroke-width="3.5" stroke-linejoin="round"/>`,
+  wings: html`<path d="M-16-37-25-56-6-74M16-37 25-56 6-74" fill="none" stroke="#3F5BD9" stroke-width="5" stroke-linejoin="round"/>`,
+};
+
+// trainingArt is a walker with a kettlebell, feet at (0,0) like walkerArt. pose is "rest"
+// (asleep beside the bell), "swing" (side on, the bell out in front) or "overhead" (the bell
+// held up bottoms-up, for a week at the target). The swing and the hop only move when
+// .is-lifting is on a parent, which is just after a session is saved.
+export function trainingArt(key, pose) {
+  if (pose === "overhead") {
+    return html`
+<g class="kb-hop">
+  ${facingFront(key, OVERHEAD_ARMS)}
+  ${bell("translate(0 -75) scale(1 -1)")}
+  <path class="stroke-on-air" d="M-17-94-24-99M17-94 24-99M0-102v-7" stroke-width="2.5" stroke-linecap="round"/>
+</g>`;
+  }
+  if (pose === "swing") {
+    const arm = key === "nori"
+      ? html`<path d="M0 0V14" stroke="#3F5BD9" stroke-width="5" stroke-linecap="round"/>`
+      : html`<path class="stroke-limb" d="M0 0V14" stroke="#14233B" stroke-width="3.5" stroke-linecap="round"/>`;
+    return html`
+${walking(key)}
+<g transform="translate(4 -28)">
+  <g class="kb-swing" transform="rotate(-75)">${arm}${bell("translate(0 13)")}</g>
+</g>`;
+  }
+  return html`${bell("translate(-32 -22)")}${asleep(key)}`;
 }
 
 export const shortHills = html`
