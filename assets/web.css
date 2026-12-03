@@ -205,9 +205,9 @@ html[data-theme="night"] .theme-knob {
     animation: pip-hop 420ms ease-out 1.4s 3 alternate;
   }
   /* Kettlebell poses move once, just after a session is saved, then rest where they're drawn.
-     The swing starts and ends level, where the drawing has it, and keeps the bell off the ground. */
-  .is-lifting .kb-swing {
-    animation: kb-swing 1s ease-in-out 3;
+     The hold dips a few times, as if squatting, while the feet stay put. */
+  .is-lifting .kb-hold .kb-upper {
+    animation: kb-dip 450ms ease-in-out 6 alternate;
   }
   .is-lifting .kb-hop {
     animation: pip-hop 420ms ease-out 4 alternate;
@@ -239,10 +239,9 @@ html[data-theme="night"] .theme-knob {
   from { transform: rotate(-24deg); }
   to { transform: rotate(24deg); }
 }
-@keyframes kb-swing {
-  0%, 100% { transform: rotate(-75deg); }
-  25% { transform: rotate(-100deg); }
-  70% { transform: rotate(-50deg); }
+@keyframes kb-dip {
+  from { transform: translateY(0); }
+  to { transform: translateY(5px); }
 }
 @keyframes pip-hop {
   from { transform: translateY(0); }

@@ -92,11 +92,11 @@ export function buildBells(date, today, sessions, goal, walker, opts = {}) {
   else if (thisWeek) status = `${plural(goal - count, "more session")} to hit this week's target.`;
   else status = "The target wasn't reached that week.";
 
-  // Asleep beside the bell, swinging it on a training day, or holding it up once the
+  // Asleep beside the bell, holding it on a training day, or holding it up once the
   // week is at the target.
   let pose = "rest";
   if (met) pose = "overhead";
-  else if (trained) pose = "swing";
+  else if (trained) pose = "hold";
 
   const v = {
     date: key,

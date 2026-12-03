@@ -54,13 +54,15 @@ function summit(key) {
 }
 
 // facingFront is a walker looking out of the picture. arms has a drawing for the limbs of
-// Pip and Miso and one for Nori's wings, and they go behind the body.
-function facingFront(key, arms) {
+// Pip and Miso and one for Nori's wings. They go behind the body, and front goes on top of
+// it. Everything above the legs is in .kb-upper, so it can dip as if the knees bend.
+function facingFront(key, arms, front = "") {
   return html`
 <g stroke="#14233B" stroke-linecap="round">
   <path class="stroke-limb" d="M-7-16-9-4M7-16 9-4" stroke-width="3.5"/>
   <rect x="-15" y="-6" width="12" height="6" rx="3" fill="#FDF8E8" stroke-width="2"/>
   <rect x="3" y="-6" width="12" height="6" rx="3" fill="#FDF8E8" stroke-width="2"/>
+  <g class="kb-upper">
   ${key === "miso" ? html`
   <path d="M15-20c12 0 16-11 11-21" fill="none" stroke="#F4792B" stroke-width="5"/>
   ${arms.limbs}
@@ -89,6 +91,8 @@ function facingFront(key, arms) {
   ` : html`
   <path d="M-6-31c2 8 11 8 13 0Z" fill="#14233B" stroke="none"/>
   `}
+  ${front}
+  </g>
 </g>`;
 }
 
@@ -278,15 +282,24 @@ const bell = (transform) => html`
   <path d="M-6.5 10a8 8 0 0 1 4.5-3.5" fill="none" stroke="#FFE08A" stroke-width="2.5" stroke-linecap="round"/>
 </g>`;
 
+const NO_ARMS = { limbs: "", wings: "" };
+
+// Both hands on the handle in front of the belly. They're drawn over the body, and Nori's
+// wings show against the white chest.
+const HOLD_ARMS = {
+  limbs: html`<path class="stroke-limb" d="M-17-33-15-21-4-23M17-33 15-21 4-23" fill="none" stroke-width="3.5" stroke-linejoin="round"/>`,
+  wings: html`<path d="M-17-33-15-21-4-23M17-33 15-21 4-23" fill="none" stroke="#3F5BD9" stroke-width="5" stroke-linejoin="round"/>`,
+};
+
 const OVERHEAD_ARMS = {
   limbs: html`<path class="stroke-limb" d="M-16-37-25-56-6-75M16-37 25-56 6-75" fill="none" stroke-width="3.5" stroke-linejoin="round"/>`,
   wings: html`<path d="M-16-37-25-56-6-74M16-37 25-56 6-74" fill="none" stroke="#3F5BD9" stroke-width="5" stroke-linejoin="round"/>`,
 };
 
 // trainingArt is a walker with a kettlebell, feet at (0,0) like walkerArt. pose is "rest"
-// (asleep beside the bell), "swing" (side on, the bell out in front) or "overhead" (the bell
-// held up bottoms-up, for a week at the target). The swing and the hop only move when
-// .is-lifting is on a parent, which is just after a session is saved.
+// (asleep beside the bell), "hold" (the bell held in front with both hands) or "overhead"
+// (the bell held up bottoms-up, for a week at the target). The dip and the hop only move
+// when .is-lifting is on a parent, which is just after a session is saved.
 export function trainingArt(key, pose) {
   if (pose === "overhead") {
     return html`
@@ -296,15 +309,9 @@ export function trainingArt(key, pose) {
   <path class="stroke-on-air" d="M-17-94-24-99M17-94 24-99M0-102v-7" stroke-width="2.5" stroke-linecap="round"/>
 </g>`;
   }
-  if (pose === "swing") {
-    const arm = key === "nori"
-      ? html`<path d="M0 0V14" stroke="#3F5BD9" stroke-width="5" stroke-linecap="round"/>`
-      : html`<path class="stroke-limb" d="M0 0V14" stroke="#14233B" stroke-width="3.5" stroke-linecap="round"/>`;
-    return html`
-${walking(key)}
-<g transform="translate(4 -28)">
-  <g class="kb-swing" transform="rotate(-75)">${arm}${bell("translate(0 13)")}</g>
-</g>`;
+  if (pose === "hold") {
+    const arms = key === "nori" ? HOLD_ARMS.wings : HOLD_ARMS.limbs;
+    return html`<g class="kb-hold">${facingFront(key, NO_ARMS, html`${bell("translate(0 -24) scale(.8)")}${arms}`)}</g>`;
   }
   return html`${bell("translate(-32 -22)")}${asleep(key)}`;
 }
