@@ -7,6 +7,7 @@ import { landmark, medalArt, medalEmblemKeys, medalShapeKeys } from "../docs/js/
 import {
   EMBLEMS, PATTERNS, RIBBONS, RINGS, SHAPES, STYLE, achievements, medalDesign, newMedal, nextMedal, progress, savedDesign,
 } from "../docs/js/medals.js";
+import { minutesText, weekStart } from "../docs/js/kettlebell.js";
 import { page, submit } from "../docs/js/pages.js";
 import { STORE_KEY, createStore, parseBackup } from "../docs/js/store.js";
 import {
@@ -342,7 +343,7 @@ test("bad backups are refused whole", () => {
     ["not json", /isn't a Pip Steps backup/],
     [JSON.stringify({ hello: "world" }), /isn't a Pip Steps backup/],
     ["null", /isn't a Pip Steps backup/],
-    [backup({ version: 3 }), /newer version/],
+    [backup({ version: 4 }), /newer version/],
     [backup({ steps: { "2024-02-30": 5 } }), /damaged/],
     [backup({ steps: { "2024-03-10": -5 } }), /damaged/],
     [backup({ steps: { "2024-03-10": 1.5 } }), /damaged/],
@@ -573,4 +574,155 @@ test("the next medal is the one that takes the fewest steps today", () => {
   const store = newStore();
   assert.match(show(store, "#/"), /Next medal[\s\S]*Log any steps today to earn/);
   assert.doesNotMatch(show(store, `#/day/${DAY}`), /Next medal/, "only today points to the next medal");
+});
+
+// TODAY is Wednesday 20 March 2024, so its week runs from Monday the 18th.
+const bells = (store, date = "2024-03-20") => `#/bells/day/${date}`;
+function train(store, date, minutes = "") {
+  const result = submit(store, "session", { minutes }, date);
+  return { ...result, html: show(store, bells(store, date), result.opts) };
+}
+
+test("weeks start on Monday, and minutes read naturally", () => {
+  assert.equal(dayKey(weekStart(parseDay("2024-03-20"))), "2024-03-18");
+  assert.equal(dayKey(weekStart(parseDay("2024-03-18"))), "2024-03-18");
+  assert.equal(dayKey(weekStart(parseDay("2024-03-24"))), "2024-03-18", "Sunday ends the week");
+  assert.equal(minutesText(45), "45 min");
+  assert.equal(minutesText(60), "1 hr");
+  assert.equal(minutesText(90), "1 hr 30 min");
+});
+
+test("logging kettlebell sessions", () => {
+  const store = newStore();
+  const first = show(store, "#/bells");
+  assert.match(first, /0<span[^>]*> of 4<\/span>/);
+  assert.match(first, /4 more sessions to hit this week&#39;s target/);
+  assert.match(first, /aria-current="page"[^>]*>[\s\S]*?Bells/);
+
+  assert.match(train(store, "2024-03-18", "30").html, /3 more sessions/);
+  assert.equal(store.session("2024-03-18"), 30);
+
+  // A blank box still logs the day, with the time left out.
+  train(store, "2024-03-19");
+  assert.equal(store.session("2024-03-19"), 0);
+  assert.match(show(store, bells(store, "2024-03-19")), /aria-label="Tue 19 Mar: trained"/);
+
+  // Sunday the 17th is last week, so it doesn't count towards this one.
+  train(store, "2024-03-17", "25");
+  assert.match(show(store, "#/bells"), /2 more sessions/);
+
+  train(store, "2024-03-18", "35");
+  assert.equal(store.session("2024-03-18"), 35, "saving again updates the session");
+  assert.match(show(store, "#/bells"), /2 more sessions/, "and doesn't add another");
+  assert.match(show(store, "#/bells"), /3 sessions in all, 1 hr of training/);
+});
+
+test("hitting the weekly target", () => {
+  const store = newStore();
+  submit(store, "weekly-goal", { goal: "3" }, "2024-03-20");
+  assert.equal(store.weeklyGoal(), 3);
+  train(store, "2024-03-18", "20");
+  assert.equal(train(store, "2024-03-19", "20").toast, "");
+  const hit = train(store, "2024-03-20", "20");
+  assert.equal(hit.toast, "That's your weekly target hit!");
+  assert.match(hit.html, /Weekly target hit\. Nice work\./);
+  assert.equal(train(store, "2024-03-20", "25").toast, "", "it only says so once");
+
+  // Last week at the target too makes a run of two.
+  for (const day of ["2024-03-11", "2024-03-13", "2024-03-15"]) train(store, day, "30");
+  assert.match(show(store, "#/bells"), /2 weeks in a row at your target/);
+  assert.match(show(store, bells(store, "2024-03-12")), /3<span[^>]*> of 3<\/span>[\s\S]*sessions that week/);
+});
+
+test("this week doesn't break the run before it's over", () => {
+  const store = newStore();
+  submit(store, "weekly-goal", { goal: "2" }, "2024-03-20");
+  for (const day of ["2024-03-04", "2024-03-05", "2024-03-11", "2024-03-12"]) train(store, day);
+  assert.match(show(store, "#/bells"), /2 weeks in a row/, "this week has nothing yet, but it's not over");
+});
+
+test("bad minutes keep the input and explain, and sessions can be removed", () => {
+  const store = newStore();
+  for (const bad of ["abc", "-5", "1.5", "601"]) {
+    const { html } = train(store, "2024-03-20", bad);
+    assert.match(html, /role="alert"/, `"${bad}" should be refused`);
+    assert.match(html, /aria-invalid="true"/);
+    assert.equal(store.session("2024-03-20"), null);
+  }
+  train(store, "2024-03-20", "30");
+  assert.match(show(store, "#/bells"), /Remove today&#39;s session/);
+  submit(store, "remove-session", {}, "2024-03-20");
+  assert.equal(store.session("2024-03-20"), null);
+  assert.doesNotMatch(show(store, "#/bells"), /Remove today/);
+});
+
+test("the weekly target stays from 1 to 7", () => {
+  const store = newStore();
+  for (const bad of ["0", "8", "x"]) {
+    submit(store, "weekly-goal", { goal: bad }, "2024-03-20");
+    assert.equal(store.weeklyGoal(), 4);
+  }
+  submit(store, "weekly-goal", { goal: "5" }, "2024-03-20");
+  assert.match(show(store, "#/bells"), /5 sessions a week/);
+});
+
+test("kettlebell days in the future or that don't exist can't be opened", () => {
+  const store = newStore();
+  assert.match(show(store, "#/bells/day/2024-03-21"), /That day hasn&#39;t happened yet/);
+  assert.match(show(store, "#/bells/day/2024-02-30"), /We can&#39;t find that day/);
+  assert.match(show(store, "#/bells/day/2024-03-19"), /Next day/);
+  assert.doesNotMatch(show(store, "#/bells"), /Next day/);
+});
+
+test("kettlebell medals", () => {
+  const sessions = { "2024-03-04": 30, "2024-03-05": 30, "2024-03-06": 0, "2024-03-07": 30, "2024-03-11": 30, "2024-03-12": 30 };
+  const p = progress({}, 8000, { sessions, goal: 4 });
+  assert.equal(p["kb-sessions-1"].earnedOn, "2024-03-04");
+  assert.equal(p["kb-sessions-5"].earnedOn, "2024-03-11");
+  assert.equal(p["kb-weeks-1"].earnedOn, "2024-03-07", "the fourth session of the week earns it");
+  assert.equal(p["kb-weeks-2"].earnedOn, null);
+  assert.equal(p["kb-minutes-60"].earnedOn, "2024-03-05");
+  assert.equal(p["kb-minutes-300"].value, 150);
+  assert.equal(progress({}, 8000, { sessions, goal: 2 })["kb-weeks-2"].earnedOn, "2024-03-12", "weeks use the current target");
+
+  const store = createStore(fakeStorage(), seededRandom(3));
+  const first = train(store, "2024-03-20", "60");
+  assert.deepEqual(first.opts.newMedals.sort(), ["kb-minutes-60", "kb-sessions-1"]);
+  assert.match(first.html, /You earned 2 medals!/);
+  const medals = show(store, "#/medals");
+  assert.match(medals, /Kettlebell sessions/);
+  assert.match(medals, /1 hr of 5 hr/);
+  assert.equal(nextMedal({}, 8000, "2024-03-20").id.startsWith("kb-"), false, "the Day screen only points to step medals");
+});
+
+test("backups keep kettlebell sessions, and older backups still restore", () => {
+  const store = newStore();
+  store.setSession("2024-03-18", 30);
+  store.setSession("2024-03-19", 0);
+  store.setWeeklyGoal(5);
+  const backup = parseBackup(store.exportBackup(new Date()));
+  assert.equal(backup.sessions, 2);
+  const other = newStore();
+  other.restore(backup);
+  assert.deepEqual(other.allSessions(), { "2024-03-18": 30, "2024-03-19": 0 });
+  assert.equal(other.weeklyGoal(), 5);
+  assert.match(show(other, "#/backup", { pending: backup }), /2 kettlebell sessions/);
+
+  const old = parseBackup(JSON.stringify({ app: "pip-steps", version: 2, steps: { "2024-03-10": 500 }, medals: {} }));
+  assert.deepEqual(old.kettlebell, {});
+  assert.equal(old.weeklyGoal, 4);
+
+  for (const bad of [{ kettlebell: [] }, { kettlebell: { "2024-02-30": 10 } }, { kettlebell: { "2024-03-10": 601 } }, { weeklyGoal: 8 }]) {
+    const text = JSON.stringify({ app: "pip-steps", version: 3, steps: {}, ...bad });
+    assert.throws(() => parseBackup(text), /damaged/, JSON.stringify(bad));
+  }
+});
+
+test("clearing all data includes kettlebell sessions", () => {
+  const store = newStore();
+  store.setSession("2024-03-18", 30);
+  assert.match(show(store, "#/clear"), /1 kettlebell session/);
+  submit(store, "clear", {});
+  assert.deepEqual(store.allSessions(), {});
+  assert.match(show(store, "#/clear"), /You have nothing logged/);
 });

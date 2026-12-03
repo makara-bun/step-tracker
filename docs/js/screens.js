@@ -1,5 +1,5 @@
 // The HTML for each screen. Each function takes a view from views.js or pages.js.
-import { chevron, landmark, lockedMedal, medalArt, rowArt, shortHills, shortSoil, stars, tabIcon, walkerArt } from "./art.js";
+import { chevron, landmark, lockedMedal, medalArt, rowArt, shortHills, shortSoil, stars, tabIcon, trainingArt, walkerArt } from "./art.js";
 import { html } from "./html.js";
 import { commas, plural } from "./views.js";
 
@@ -7,7 +7,7 @@ import { commas, plural } from "./views.js";
 export function nav(tabs) {
   return html`
 <nav aria-label="Views" class="fixed inset-x-0 bottom-0 z-20 bg-ink pb-[env(safe-area-inset-bottom)]">
-  <ul class="mx-auto grid max-w-xl grid-cols-4">
+  <ul class="mx-auto grid max-w-xl grid-cols-5">
     ${tabs.map((t) => html`
     <li>
       <a href="${t.href}" ${t.active ? html`aria-current="page"` : ""}
@@ -111,6 +111,100 @@ export function dayScreen(v) {
 
   ${settingsRow("#/backup", "backup", "Back up your steps", "They're only saved on this device")}
   ${settingsRow("#/clear", "clear", "Clear all data", "You'll confirm first")}
+</section>`;
+}
+
+export function bellsScreen(v) {
+  const label = v.isToday ? "Minutes trained today" : `Minutes trained on ${v.heading}`;
+  return html`
+<section class="on-sky relative overflow-hidden text-on-air">
+  <div class="relative mx-auto max-w-xl">
+    <svg viewBox="0 0 400 236" class="-mb-px block w-full overflow-visible" aria-hidden="true">
+      ${shortHills}
+      <g transform="translate(${v.pose === "rest" ? 300 : 318} 214) scale(1.5)" class="${v.animate ? "is-lifting" : ""}">${trainingArt(v.walker.key, v.pose)}</g>
+      ${shortSoil}
+    </svg>
+    <div class="absolute inset-x-0 top-0 px-3 pt-2 sm:px-4">
+      <div class="flex items-center gap-1">
+        <a href="${v.prevHref}" aria-label="Previous day" class="grid size-11 place-items-center rounded-full">${chevron("prev")}</a>
+        <h1 class="min-w-20 text-center font-display text-xl font-bold">${v.heading}</h1>
+        ${v.nextHref ? html`<a href="${v.nextHref}" aria-label="Next day" class="grid size-11 place-items-center rounded-full">${chevron("next")}</a>` : ""}
+      </div>
+      <div class="px-2">
+        <p class="font-display text-[length:clamp(2.25rem,12.3vw,3rem)] leading-none font-extrabold sm:text-7xl">${v.count}<span class="text-[0.6em]"> of ${v.goal}</span></p>
+        <p class="mt-1 text-lg font-bold">sessions ${v.weekLabel}</p>
+        ${v.streak ? html`<p class="max-w-44 leading-snug sm:max-w-64">${plural(v.streak, "week")} in a row at your target</p>` : ""}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mx-auto max-w-xl px-4 pt-3 pb-28">
+  <h2 class="sr-only">Your week</h2>
+  <ol class="grid grid-cols-7 gap-1">
+    ${v.week.map((d) => html`
+    <li>
+      ${d.future ? html`
+      <span class="flex h-16 flex-col items-center justify-center rounded-lg text-xs opacity-50" aria-label="${d.label}">${d.short}<span class="font-display text-base font-bold">${d.date}</span></span>
+      ` : html`
+      <a href="${d.href}" aria-label="${d.label}" ${d.shown ? html`aria-current="date"` : ""}
+         class="flex h-16 flex-col items-center justify-center rounded-lg text-xs
+           ${d.trained ? "bg-sun text-ink" : "border border-moss"}
+           ${d.shown ? "ring-2 ring-cream ring-offset-2 ring-offset-soil" : ""}">
+        ${d.short}
+        <span class="font-display text-base leading-tight font-bold">${d.date}</span>
+        ${d.trained ? tabIcon("bells", "size-4") : ""}
+      </a>
+      `}
+    </li>`)}
+  </ol>
+  <p id="status" aria-live="polite" class="mt-3 text-lg leading-snug font-bold ${v.met ? "text-sun" : ""}">${v.status}</p>
+
+  <form data-action="session" data-date="${v.date}" class="mt-5">
+    <label for="minutes" class="font-display text-lg font-bold">${label}</label>
+    <p id="minutes-hint" class="text-sm">Optional. Leave it blank to just tick the day off.</p>
+    <div class="mt-1.5 flex gap-2">
+      <input id="minutes" name="minutes" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${v.input}"
+             aria-describedby="minutes-hint${v.error ? " minutes-error" : ""}" ${v.error ? html`aria-invalid="true"` : ""}
+             class="min-h-13 w-full min-w-0 flex-1 rounded-xl bg-cream px-4 font-display text-2xl font-bold text-ink placeholder:text-ink/50">
+      <button class="min-h-13 shrink-0 cursor-pointer rounded-xl bg-sun px-5 font-display text-lg font-bold text-ink">${v.trained ? "Update" : "Log session"}</button>
+    </div>
+    ${v.error ? html`<p id="minutes-error" role="alert" class="mt-2 font-bold text-sun">${v.error}</p>` : ""}
+  </form>
+
+  <form data-action="session" data-date="${v.date}" class="mt-3 flex flex-wrap gap-2">
+    ${v.quickMinutes.map((n) => html`
+    <button name="minutes" value="${n}" aria-pressed="${v.trained && v.minutes === n ? "true" : "false"}"
+            class="min-h-11 flex-1 cursor-pointer rounded-full border-2 px-3 font-display font-bold whitespace-nowrap ${v.trained && v.minutes === n ? "border-sun bg-sun text-ink" : "border-meadow text-cream"}">${n} min</button>`)}
+  </form>
+
+  ${v.trained ? html`
+  <form data-action="remove-session" data-date="${v.date}" class="mt-3">
+    <button class="min-h-11 cursor-pointer rounded-xl px-1 underline underline-offset-4">Remove ${v.isToday ? "today's" : "this day's"} session</button>
+  </form>` : ""}
+
+  ${v.newMedals.length ? newMedals(v.newMedals) : ""}
+
+  ${v.totalText ? html`<p class="mt-6 text-lg leading-snug">${v.totalText}</p>` : ""}
+
+  <details id="target-row" class="group mt-6 scroll-mt-4 rounded-2xl border-2 border-meadow">
+    <summary class="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-2 pr-3 [&::-webkit-details-marker]:hidden">
+      ${rowArt("goal")}
+      <span class="min-w-0 flex-1">
+        <span class="block font-display text-lg leading-tight font-bold">Change your weekly target</span>
+        <span class="block text-sm">${plural(v.goal, "session")} a week</span>
+      </span>
+      <svg viewBox="0 0 24 24" class="size-6 shrink-0 motion-safe:transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+    </summary>
+    <form data-action="weekly-goal" data-date="${v.date}" class="px-2 pb-2">
+      <p id="target-label" class="sr-only">Sessions a week</p>
+      <div role="group" aria-labelledby="target-label" class="grid grid-cols-7 gap-1">
+        ${v.goals.map((n) => html`
+        <button name="goal" value="${n}" aria-pressed="${n === v.goal ? "true" : "false"}"
+                class="min-h-11 cursor-pointer rounded-xl font-display text-lg font-bold ${n === v.goal ? "bg-sun text-ink" : "border-2 border-meadow"}">${n}</button>`)}
+      </div>
+    </form>
+  </details>
 </section>`;
 }
 
@@ -466,10 +560,10 @@ export function clearScreen(v) {
   return html`
 ${messageHero(v.walker.key, "Clear all your data?")}
 <section class="mx-auto max-w-xl px-4 pt-3 pb-28">
-  ${v.days ? html`
-  <p class="text-lg leading-snug">This permanently deletes <b>${plural(v.days, "day")} of steps</b> (${commas(v.steps)} steps in total) along with the medals they earned, and resets your daily goal and character.</p>
+  ${v.days || v.sessions ? html`
+  <p class="text-lg leading-snug">This permanently deletes ${v.days ? html`<b>${plural(v.days, "day")} of steps</b> (${commas(v.steps)} steps in total)` : ""}${v.days && v.sessions ? " and " : ""}${v.sessions ? html`<b>${plural(v.sessions, "kettlebell session")}</b>` : ""} along with the medals they earned, and resets your goals and character.</p>
   ` : html`
-  <p class="text-lg leading-snug">You have no steps logged, so this only resets your daily goal and character.</p>
+  <p class="text-lg leading-snug">You have nothing logged, so this only resets your goals and character.</p>
   `}
   <p class="mt-2 text-lg leading-snug">You can't undo this, unless you've <a href="#/backup" class="underline underline-offset-4">saved a backup</a>.</p>
 
@@ -502,7 +596,7 @@ function restoreConfirm(v) {
   return html`
 ${messageHero(v.walker.key, "Restore this backup?")}
 <section class="mx-auto max-w-xl px-4 pt-3 pb-28">
-  <p class="text-lg leading-snug">This backup has <b>${plural(pending.days, "day")} of steps</b> (${commas(pending.totalSteps)} steps in total).</p>
+  <p class="text-lg leading-snug">This backup has <b>${plural(pending.days, "day")} of steps</b> (${commas(pending.totalSteps)} steps in total)${pending.sessions ? html` and <b>${plural(pending.sessions, "kettlebell session")}</b>` : ""}.</p>
   ${current.days ? html`
   <p class="mt-2 text-lg leading-snug">It replaces the <b>${plural(current.days, "day")} of steps</b> on this device, along with your goal, character and medals. You can't undo this.</p>
   ` : ""}

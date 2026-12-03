@@ -1,5 +1,6 @@
 // Everything is saved in the browser as one JSON value. The names start with pip-steps
 // because a static host can share browser storage between every site on the same domain.
+import { DEFAULT_WEEKLY_GOAL, MAX_MINUTES, MAX_WEEKLY_GOAL, MIN_WEEKLY_GOAL } from "./kettlebell.js";
 import { isMedal, newMedal } from "./medals.js";
 import { DEFAULT_GOAL, MAX_STEPS, parseDay } from "./views.js";
 
@@ -8,8 +9,9 @@ const DAMAGED_KEY = "pip-steps:damaged";
 const LAST_BACKUP_KEY = "pip-steps:last-backup";
 
 const BACKUP_APP = "pip-steps";
-// Version 2 added medals saved as { seed, style }. Older versions still restore.
-const BACKUP_VERSION = 2;
+// Version 2 added medals saved as { seed, style }, and version 3 added kettlebell
+// sessions and the weekly target. Older versions still restore.
+const BACKUP_VERSION = 3;
 const MIN_GOAL = 100;
 
 const isCount = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
@@ -38,10 +40,21 @@ function clean(value) {
     if (!/^[a-z0-9-]{1,40}$/.test(id) || !isMedal(medal)) throw new Error(`bad medal ${id}`);
     medals[id] = typeof medal === "number" ? medal : { seed: medal.seed, style: medal.style };
   }
-  return { steps, goal, walker, medals };
+  // kettlebell holds each training day's minutes. 0 means the time wasn't noted.
+  const rawSessions = value.kettlebell ?? {};
+  if (typeof rawSessions !== "object" || rawSessions === null || Array.isArray(rawSessions)) throw new Error("kettlebell is not a map");
+  const kettlebell = {};
+  for (const [day, minutes] of Object.entries(rawSessions)) {
+    if (!parseDay(day)) throw new Error(`bad date ${day}`);
+    if (!isCount(minutes, 0, MAX_MINUTES)) throw new Error(`bad minutes on ${day}`);
+    kettlebell[day] = minutes;
+  }
+  const weeklyGoal = value.weeklyGoal ?? DEFAULT_WEEKLY_GOAL;
+  if (!isCount(weeklyGoal, MIN_WEEKLY_GOAL, MAX_WEEKLY_GOAL)) throw new Error("bad weekly goal");
+  return { steps, goal, walker, medals, kettlebell, weeklyGoal };
 }
 
-const empty = () => ({ steps: {}, goal: DEFAULT_GOAL, walker: 0, medals: {} });
+const empty = () => ({ steps: {}, goal: DEFAULT_GOAL, walker: 0, medals: {}, kettlebell: {}, weeklyGoal: DEFAULT_WEEKLY_GOAL });
 
 // createStore works with anything shaped like localStorage. Writes throw if the browser
 // refuses them, for example when storage is full, so the caller can say it didn't save.
@@ -144,6 +157,21 @@ export function createStore(storage, random = Math.random) {
       return fresh;
     },
 
+    // session is the minutes trained on a day, or null if there was no session.
+    session: (day) => load().kettlebell[day] ?? null,
+    setSession: (day, minutes) => update((data) => { data.kettlebell[day] = minutes; }),
+    removeSession: (day) => update((data) => { delete data.kettlebell[day]; }),
+    allSessions: () => load().kettlebell,
+
+    // trainingTotals counts the sessions and all the minutes noted on them.
+    trainingTotals() {
+      const values = Object.values(load().kettlebell);
+      return { sessions: values.length, minutes: values.reduce((sum, n) => sum + n, 0) };
+    },
+
+    weeklyGoal: () => load().weeklyGoal,
+    setWeeklyGoal: (goal) => update((data) => { data.weeklyGoal = goal; }),
+
     goal: () => load().goal,
     setGoal: (goal) => update((data) => { data.goal = goal; }),
 
@@ -164,7 +192,8 @@ export function createStore(storage, random = Math.random) {
 
     // restore replaces everything saved with a backup that parseBackup has already checked.
     restore(backup) {
-      save({ steps: backup.steps, goal: backup.goal, walker: backup.walker, medals: backup.medals });
+      const { steps, goal, walker, medals, kettlebell, weeklyGoal } = backup;
+      save({ steps, goal, walker, medals, kettlebell, weeklyGoal });
     },
 
     lastBackup: () => storage.getItem(LAST_BACKUP_KEY),
@@ -193,5 +222,10 @@ export function parseBackup(text) {
     throw new Error("That backup is damaged, so nothing was changed.");
   }
   const counts = Object.values(data.steps);
-  return { ...data, days: counts.length, totalSteps: counts.reduce((sum, n) => sum + n, 0) };
+  return {
+    ...data,
+    days: counts.length,
+    totalSteps: counts.reduce((sum, n) => sum + n, 0),
+    sessions: Object.keys(data.kettlebell).length,
+  };
 }

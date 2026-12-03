@@ -1,7 +1,8 @@
 // Decides which screen an address shows, and what each form does. Keeping this apart from
 // the page itself means it can all be tested without a browser.
-import { backupScreen, clearScreen, dayScreen, medalsScreen, nav, notFoundScreen, periodScreen } from "./screens.js";
+import { backupScreen, bellsScreen, clearScreen, dayScreen, medalsScreen, nav, notFoundScreen, periodScreen } from "./screens.js";
 import { html } from "./html.js";
+import { MAX_MINUTES, MAX_WEEKLY_GOAL, MIN_WEEKLY_GOAL, buildBells, weekCount } from "./kettlebell.js";
 import { buildMedals, earnedIds, newMedalsView, nextMedal } from "./medals.js";
 import {
   MAX_STEPS, buildDay, buildMonth, buildYear, commas, dayKey, parseCount, parseDay, parseMonth, parseYear,
@@ -21,6 +22,15 @@ function dayPage(store, date, today, opts) {
   const v = buildDay(date, today, store.steps(dayKey(date)), store.goal(), walker, { ...opts, newMedals, nextMedal: next });
   return screen(v.title, tabsFor("day", date), dayScreen(v));
 }
+
+function bellsPage(store, date, today, opts) {
+  const walker = walkerById(store.walkerId());
+  const newMedals = newMedalsView(opts.newMedals ?? [], store.medalSeeds());
+  const v = buildBells(date, today, store.allSessions(), store.weeklyGoal(), walker, { ...opts, newMedals });
+  return screen(v.title, tabsFor("bells", today), bellsScreen(v));
+}
+
+const training = (store) => ({ sessions: store.allSessions(), goal: store.weeklyGoal() });
 
 function notFound(store, today, title) {
   const walker = walkerById(store.walkerId());
@@ -51,6 +61,14 @@ export function page(store, hash, today, opts = {}) {
     if (date > today) return notFound(store, today, "That day hasn't happened yet");
     return dayPage(store, date, today, opts);
   }
+  if (parts.length === 1 && name === "bells") return bellsPage(store, today, today, opts);
+
+  if (parts.length === 3 && name === "bells" && value === "day") {
+    const date = parseDay(parts[2]);
+    if (!date) return notFound(store, today, "We can't find that day");
+    if (date > today) return notFound(store, today, "That day hasn't happened yet");
+    return bellsPage(store, date, today, opts);
+  }
   if (parts.length === 2 && name === "month") {
     const first = parseMonth(value);
     if (!first) return notFound(store, today, "We can't find that month");
@@ -64,11 +82,12 @@ export function page(store, hash, today, opts = {}) {
     return screen(v.title, tabsFor("year", first), periodScreen(v));
   }
   if (parts.length === 1 && name === "medals") {
-    const v = buildMedals(store.allSteps(), store.goal(), store.medalSeeds(), walker);
+    const v = buildMedals(store.allSteps(), store.goal(), store.medalSeeds(), walker, training(store));
     return screen("Medals", tabsFor("medals", today), medalsScreen(v));
   }
   if (parts.length === 1 && name === "clear") {
-    return screen("Clear all data", tabsFor("", today), clearScreen({ ...store.totals(), walker }));
+    const v = { ...store.totals(), sessions: store.trainingTotals().sessions, walker };
+    return screen("Clear all data", tabsFor("", today), clearScreen(v));
   }
   if (parts.length === 1 && name === "backup") {
     const v = {
@@ -83,10 +102,16 @@ export function page(store, hash, today, opts = {}) {
   return notFound(store, today, "We can't find that page");
 }
 
-// awardMedals gives a design to every medal the steps have earned that doesn't have one,
-// and returns the ids of those new medals.
+// awardMedals gives a design to every medal the steps and sessions have earned that
+// doesn't have one, and returns the ids of those new medals.
 export function awardMedals(store) {
-  return store.awardMedals(earnedIds(store.allSteps(), store.goal()));
+  return store.awardMedals(earnedIds(store.allSteps(), store.goal(), training(store)));
+}
+
+// Says so when a save takes the week to its target, but not when it was already there.
+function targetToast(store, date, before) {
+  const goal = store.weeklyGoal();
+  return before < goal && weekCount(store.allSessions(), date) >= goal ? "That's your weekly target hit!" : "";
 }
 
 // submit carries out a form. fields holds the form's values and date is the day it was for.
@@ -125,6 +150,25 @@ export function submit(store, action, fields, date) {
       const picked = walkerByKey(fields.walker);
       if (picked) store.setWalkerId(picked.id);
       return { opts: {} };
+    }
+    case "session": {
+      // The minutes are optional, so a blank box still logs the session.
+      const typed = String(fields.minutes ?? "").trim();
+      const minutes = typed === "" ? 0 : parseCount(typed, 0, MAX_MINUTES);
+      if (minutes === null) {
+        return { opts: { error: `Enter the minutes as a whole number up to ${MAX_MINUTES}, or leave it blank.`, input: typed } };
+      }
+      const before = weekCount(store.allSessions(), date);
+      store.setSession(date, minutes);
+      return { opts: { animate: true, newMedals: awardMedals(store) }, toast: targetToast(store, date, before) };
+    }
+    case "remove-session":
+      store.removeSession(date);
+      return { opts: {} };
+    case "weekly-goal": {
+      const goal = parseCount(fields.goal, MIN_WEEKLY_GOAL, MAX_WEEKLY_GOAL);
+      if (goal !== null) store.setWeeklyGoal(goal);
+      return { opts: { newMedals: awardMedals(store) }, scrollTo: "#target-row" };
     }
     case "clear":
       store.clearAll();
