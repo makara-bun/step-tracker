@@ -121,7 +121,7 @@ export function bellsScreen(v) {
   <div class="relative mx-auto max-w-xl">
     <svg viewBox="0 0 400 236" class="-mb-px block w-full overflow-visible" aria-hidden="true">
       ${shortHills}
-      <g transform="translate(${v.pose === "rest" ? 300 : 318} 214) scale(1.5)" class="${v.animate ? "is-lifting" : ""}">${trainingArt(v.walker.key, v.pose)}</g>
+      <g transform="translate(${v.pose === "rest" ? 300 : 322} 214) scale(1.5)" class="${v.animate ? "is-lifting" : ""}">${trainingArt(v.walker.key, v.pose)}</g>
       ${shortSoil}
     </svg>
     <div class="absolute inset-x-0 top-0 px-3 pt-2 sm:px-4">
